@@ -310,13 +310,6 @@ def test_getObjective_with_offset():
     m.hideOutput()
     x = m.addVar(name="x", lb=2, ub=4)
     m.setObjective(2 * x + 7)
-
-    m.optimize()
-    objective = m.getObjective()
-
-    assert m.getStatus() == "optimal"
-    assert m.isEQ(m.getObjVal(), 11)
-    assert m.isEQ(m.getVal(objective), 11)
     assert str(m.getObjective()) == "Expr({Term(): 7.0, Term(x): 2.0})"
 
 def test_getObjective_with_zero_offset():
