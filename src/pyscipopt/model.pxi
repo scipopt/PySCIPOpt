@@ -1179,7 +1179,7 @@ cdef class Model(BaseModel):
 
     def getObjective(self):
         """
-        Retrieve objective function as Expr, including the constant offset.
+        Retrieve objective function as Expr.
 
         Returns
         -------
