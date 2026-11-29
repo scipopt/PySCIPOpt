@@ -305,6 +305,30 @@ def test_getObjective():
 
     assert str(m.getObjective()) == "Expr({Term(x1): 2.0, Term(x2): 3.0})"
 
+def test_getObjective_with_offset():
+    m = Model()
+    m.hideOutput()
+    x = m.addVar(name="x", lb=2, ub=4)
+    m.setObjective(2 * x + 7)
+
+    m.optimize()
+    objective = m.getObjective()
+
+    assert m.getStatus() == "optimal"
+    assert m.isEQ(m.getObjVal(), 11)
+    assert m.isEQ(m.getVal(objective), 11)
+    assert str(m.getObjective()) == "Expr({Term(): 7.0, Term(x): 2.0})"
+
+def test_getObjective_with_zero_offset():
+    m = Model()
+    x = m.addVar(name="x")
+    m.setObjective(2 * x + 0)
+    objective = m.getObjective()
+
+    assert m.isEQ(m.getObjoffset(), 0)
+    # zero offset should be eliminated by normalization
+    assert str(objective) == "Expr({Term(x): 2.0})"
+
 def test_getTreesizeEstimation():
     m = Model()
 

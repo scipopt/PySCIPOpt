@@ -1179,7 +1179,7 @@ cdef class Model(BaseModel):
 
     def getObjective(self):
         """
-        Retrieve objective function as Expr.
+        Retrieve objective function as Expr, including the constant offset.
 
         Returns
         -------
@@ -1192,6 +1192,8 @@ cdef class Model(BaseModel):
             coeff = var.getObj()
             if coeff != 0:
                 objective += coeff * var
+        offset = self.getObjoffset()
+        objective += offset
         objective.normalize()
         return objective
 
