@@ -1192,6 +1192,8 @@ cdef class Model(BaseModel):
             coeff = var.getObj()
             if coeff != 0:
                 objective += coeff * var
+        offset = self.getObjoffset()
+        objective += offset
         objective.normalize()
         return objective
 
