@@ -20,7 +20,8 @@ cdef class LP:
             raise Warning("unrecognized objective sense")
 
     def __dealloc__(self):
-        PY_SCIP_CALL(SCIPlpiFree(&(self.lpi)))
+        if self.lpi != NULL:
+            SCIPlpiFree(&(self.lpi))
 
     def __repr__(self):
         return self.name
