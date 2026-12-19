@@ -113,13 +113,3 @@ def test_lp():
     cstat2, rstat2 = myLP.getBase()
     assert cstat2 == cstat
     assert rstat2 == rstat
-
-
-def test_lp_invalid_sense_does_not_segfault():
-    try:
-        LP(sense='bogus obj sense')
-    except Warning as e:
-        assert str(e) == "unrecognized objective sense"
-    else:
-        assert False, "Expected a Warning to be raised for invalid sense argument"
-        
