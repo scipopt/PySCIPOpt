@@ -307,3 +307,23 @@ def test_customized_benders():
 
     assert defcutsobj == customcutsobj
     assert defcutsobj == monolithicobj
+
+
+def test_copy_customized_benders():
+    master = Model()
+    master.addVar(vtype="B")
+    benders = Benders()
+    master.includeBenders(benders, "testBenders", "benders plugin")
+    master.activateBenders(benders, 1)
+
+    # the Benders' decomposition is not copied
+    copy = Model(sourceModel=master)
+    assert copy.getNVars() == 1
+
+
+def test_include_benders_cut_params():
+    model = Model()
+    model.includeBenders(Benders(), "testBenders", "benders plugin", cutpseudo=False)
+    assert model.getParam("benders/testBenders/cutlp")
+    assert not model.getParam("benders/testBenders/cutpseudo")
+    assert model.getParam("benders/testBenders/cutrelax")
