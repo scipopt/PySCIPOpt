@@ -180,3 +180,30 @@ def test_structured_optimization_trace_rejects_nested_contexts():
         with pytest.raises(RuntimeError):
             with structured_optimization_trace(model):
                 pass
+
+
+def test_rejected_trace_context_keeps_existing_file(tmp_path):
+    model = _model()
+    path = tmp_path / "trace.jsonl"
+    path.write_text("previous run\n")
+    attach_structured_optimization_trace(model)
+
+    with pytest.raises(RuntimeError):
+        with structured_optimization_trace(model, path=str(path)):
+            pass
+
+    assert path.read_text() == "previous run\n"
+
+
+def test_trace_context_with_unopenable_path_does_not_stay_active(tmp_path):
+    model = _model()
+    bad_path = tmp_path / "missing_dir" / "trace.jsonl"
+
+    with pytest.raises(FileNotFoundError):
+        with structured_optimization_trace(model, path=str(bad_path)):
+            pass
+
+    with structured_optimization_trace(model):
+        pass
+
+    assert model.data["trace"] == [{"type": "run_end", "status": "finished"}]

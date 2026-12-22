@@ -12,6 +12,7 @@
 - Added `SCIP_BOUNDTYPE` and `SCIP_BOUNDCHGTYPE` enums
 - Added missing SCIP constants: `SCIP_EVENTTYPE.TYPECHANGED`/`IMPLTYPECHANGED`, `SCIP_PROPTIMING.NONE`/`ALWAYS`, `SCIP_PRESOLTIMING.FINAL`/`ALWAYS`/`MAX`, `SCIP_HEURTIMING.NONE`/`AFTERNODE`/`AFTERPLUNGE`, `SCIP_RESULT.DELAYNODE`, `SCIP_ROWORIGINTYPE.CONSHDLR`
 ### Fixed
+- Fixed `structured_optimization_trace()` truncating the output file and leaking its handle when the context is rejected because a trace is already active
 - Fixed `LP()` segfaulting when LPI wasn't successfully created.
 - Fixed `getObjective()` omitting the constant objective offset from the returned expression.
 - Fixed `MatrixVariable.varMayRound()` rounding direction
