@@ -194,6 +194,19 @@ def test_ranged(model):
     with pytest.raises(TypeError):
         ranged = (1 <= x + 2*y <= 5)
 
+def test_ranged_constant(model):
+    m, x, y, z = model
+    for ranged in (
+        3 <= (x + 2*y - 10 <= 5),
+        (x + 2*y - 10 <= 5) >= 3,
+        (x + 2*y - 10 >= 3) <= 5,
+    ):
+        assert isinstance(ranged, ExprCons)
+        assert ranged._lhs == 13.0
+        assert ranged._rhs == 15.0
+        assert ranged.expr[y] == 2.0
+        assert ranged.expr[CONST] == 0.0
+
 def test_equation(model):
     m, x, y, z = model
     equat = 2*x - 3*y == 1

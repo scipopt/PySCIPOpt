@@ -490,6 +490,7 @@ cdef class ExprCons:
     cdef readonly ExprLike expr
     cdef readonly object _lhs
     cdef readonly object _rhs
+    cdef double _constant
 
     def __init__(
         self,
@@ -507,6 +508,7 @@ cdef class ExprCons:
         '''move constant terms in expression to bounds'''
         if isinstance(self.expr, Expr):
             c = self.expr[CONST]
+            self._constant += c
             self.expr -= c
             assert self.expr[CONST] == 0.0
             self.expr.normalize()
@@ -529,14 +531,14 @@ cdef class ExprCons:
                 raise TypeError('ExprCons already has upper bound')
             assert not self._lhs is None
 
-            return ExprCons(self.expr, lhs=self._lhs, rhs=float(other))
+            return ExprCons(self.expr, lhs=self._lhs, rhs=float(other) - self._constant)
         elif op == 5: # >=
             if not self._lhs is None:
                 raise TypeError('ExprCons already has lower bound')
             assert self._lhs is None
             assert not self._rhs is None
 
-            return ExprCons(self.expr, lhs=float(other), rhs=self._rhs)
+            return ExprCons(self.expr, lhs=float(other) - self._constant, rhs=self._rhs)
         else:
             raise NotImplementedError("Ranged ExprCons can only support with '<=' or '>='.")
 
