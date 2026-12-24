@@ -71,9 +71,9 @@ repair-wheel-command = [
 skip="pp* cp36* cp37*"
 before-all = '''
 #!/bin/bash
-brew install wget zlib gcc
 export MACOSX_DEPLOYMENT_TARGET=11.0
 if [[ $CIBW_ARCHS == *"arm"* ]]; then
+    brew install wget zlib gcc
     wget https://github.com/scipopt/scipoptsuite-deploy/releases/download/v0.15.0/libscip-macos-arm.zip -O scip.zip
 else
     wget https://github.com/scipopt/scipoptsuite-deploy/releases/download/v0.15.0/libscip-macos-intel.zip -O scip.zip
