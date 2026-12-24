@@ -1304,16 +1304,23 @@ cdef object _expr_richcmp(
     if not _is_genexpr_compatible(other):
         raise TypeError(f"unsupported type {type(other).__name__!s}")
 
+    cdef ExprCons cons
     if op == Py_LE:
         if _is_number(other):
             return ExprCons(self, rhs=<double>other)
-        return ExprCons(self - other, rhs=0.0)
+        cons = ExprCons(self - other, rhs=0.0)
     elif op == Py_GE:
         if _is_number(other):
             return ExprCons(self, lhs=<double>other)
-        return ExprCons(self - other, lhs=0.0)
+        cons = ExprCons(self - other, lhs=0.0)
     elif op == Py_EQ:
         if _is_number(other):
             return ExprCons(self, lhs=<double>other, rhs=<double>other)
         return ExprCons(self - other, lhs=0.0, rhs=0.0)
-    raise NotImplementedError("can only support with '<=', '>=', or '=='")
+    else:
+        raise NotImplementedError("can only support with '<=', '>=', or '=='")
+
+    if isinstance(other, Expr):
+        # the constant of other belongs to its own side
+        cons._constant += other[CONST]
+    return cons

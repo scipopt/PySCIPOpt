@@ -207,6 +207,18 @@ def test_ranged_constant(model):
         assert ranged.expr[y] == 2.0
         assert ranged.expr[CONST] == 0.0
 
+    # the constant is on the other side
+    five = quicksum([5])
+    for ranged in (
+        1 <= (x <= five),
+        (x >= quicksum([1])) <= 5,
+    ):
+        assert ranged._lhs == 1.0
+        assert ranged._rhs == 5.0
+    ranged = 3 <= (x + 2*y - 10 <= five)
+    assert ranged._lhs == 13.0
+    assert ranged._rhs == 15.0
+
 def test_equation(model):
     m, x, y, z = model
     equat = 2*x - 3*y == 1
