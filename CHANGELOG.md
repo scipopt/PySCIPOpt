@@ -13,6 +13,7 @@
 - Added missing SCIP constants: `SCIP_EVENTTYPE.TYPECHANGED`/`IMPLTYPECHANGED`, `SCIP_PROPTIMING.NONE`/`ALWAYS`, `SCIP_PRESOLTIMING.FINAL`/`ALWAYS`/`MAX`, `SCIP_HEURTIMING.NONE`/`AFTERNODE`/`AFTERPLUNGE`, `SCIP_RESULT.DELAYNODE`, `SCIP_ROWORIGINTYPE.CONSHDLR`
 ### Fixed
 - Fixed `LP()` segfaulting when LPI wasn't successfully created.
+- Fixed `LP.getSides()` reading out of bounds and returning wrong values for `firstrow > 0`
 - Fixed segfault when a model with a custom Benders' decomposition is copied, e.g. by a heuristic
 - Fixed `includeBenders()` swapping `cutpseudo` and `cutrelax`
 - Fixed `getObjective()` omitting the constant objective offset from the returned expression.
