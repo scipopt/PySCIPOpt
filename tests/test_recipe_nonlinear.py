@@ -50,3 +50,20 @@ def test_nonlinear_objective():
     model.optimize()
     model2.optimize()
     assert model.isEQ(model.getObjVal(), model2.getObjVal())
+
+
+def test_nonlinear_objective_replaces_old_objective():
+    model = Model()
+    x = model.addVar(lb=1, ub=3)
+
+    model.setObjective(100 * x + 7)
+    set_nonlinear_objective(model, x**2)
+    assert model.getObjoffset() == 0
+    assert x.getObj() == 0
+
+    # a second call replaces the objective of the first one
+    set_nonlinear_objective(model, 5 - (x - 3)**2, sense="maximize")
+    assert model.getObjectiveSense() == "maximize"
+
+    model.optimize()
+    assert abs(model.getObjVal() - 5) < 1e-4

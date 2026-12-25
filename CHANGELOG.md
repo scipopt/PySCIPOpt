@@ -3,6 +3,8 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed the recipe `set_nonlinear_objective()` keeping the coefficients and offset of the previous objective
+- Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
 ### Changed
 ### Removed
 
