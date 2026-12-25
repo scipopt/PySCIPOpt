@@ -1,6 +1,8 @@
+from typing import Literal
+
 from pyscipopt import Model
 
-def set_nonlinear_objective(model: Model, expr, sense: str = "minimize"):
+def set_nonlinear_objective(model: Model, expr, sense: Literal["minimize", "maximize"] = "minimize"):
     """
     Takes a nonlinear expression and performs an epigraph reformulation.
     As with setObjective, a previously set objective is replaced.
