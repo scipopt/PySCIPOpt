@@ -92,10 +92,14 @@ class _StructuredOptimizationTrace:
         self._handler = None
 
     def __enter__(self):
-        if self.path is not None:
-            self._fh = open(self.path, "w", encoding="utf-8")
-
         self._handler = _attach_trace_handler(self.model, self)
+
+        if self.path is not None:
+            try:
+                self._fh = open(self.path, "w", encoding="utf-8")
+            except BaseException:
+                self._handler.trace = None
+                raise
 
         if self.write_run_end:
             self._handler.write_run_end_active = True
