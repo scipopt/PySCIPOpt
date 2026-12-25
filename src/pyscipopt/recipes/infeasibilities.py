@@ -5,6 +5,9 @@ def get_infeasible_constraints(orig_model: Model, verbose: bool = False):
     """
     Given a model, adds slack variables to all the constraints and minimizes a binary variable that indicates if they're positive.
     Positive slack variables correspond to infeasible constraints.
+
+    Returns the number of infeasibilities and a dictionary from constraint names to the absolute values of the slacks.
+    If several constraints have the same name, the later ones get the keys "name (2)", "name (3)", ...
     """
     
     model = Model(sourceModel=orig_model, origcopy=True) # to preserve the model
@@ -16,21 +19,28 @@ def get_infeasible_constraints(orig_model: Model, verbose: bool = False):
 
     for c in model.getConss():
 
-        slack[c.name] = model.addVar(lb=-float("inf"), name="s_"+c.name) 
-        model.addConsCoeff(c, slack[c.name], 1)
-        binary[c.name] = model.addVar(vtype="B") # Binary variable to get minimum infeasible constraints. See PR #857.
+        # constraint names are not necessarily unique
+        key = c.name
+        i = 2
+        while key in slack:
+            key = "%s (%d)" % (c.name, i)
+            i += 1
+
+        slack[key] = model.addVar(lb=-float("inf"), name="s_"+key) 
+        model.addConsCoeff(c, slack[key], 1)
+        binary[key] = model.addVar(vtype="B") # Binary variable to get minimum infeasible constraints. See PR #857.
 
         # getting the absolute value because of <= and >= constraints 
-        aux[c.name] = model.addVar()
-        model.addCons(aux[c.name] >= slack[c.name])
-        model.addCons(aux[c.name] >= -slack[c.name])
+        aux[key] = model.addVar()
+        model.addCons(aux[key] >= slack[key])
+        model.addCons(aux[key] >= -slack[key])
         
         # modeling aux > 0 => binary = 1 constraint. See https://or.stackexchange.com/q/12142/5352 for an explanation
-        aux_binary[c.name] = model.addVar(vtype="B")
-        model.addCons(binary[c.name]+aux_binary[c.name] == 1)
-        model.addConsSOS1([aux[c.name], aux_binary[c.name]])
+        aux_binary[key] = model.addVar(vtype="B")
+        model.addCons(binary[key]+aux_binary[key] == 1)
+        model.addConsSOS1([aux[key], aux_binary[key]])
 
-    model.setObjective(quicksum(binary[c.name] for c in orig_model.getConss()))
+    model.setObjective(quicksum(binary.values()))
     model.hideOutput()
     model.optimize()
 
