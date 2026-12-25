@@ -17,6 +17,7 @@
 - Fixed segfault when a model with a custom Benders' decomposition is copied, e.g. by a heuristic
 - Fixed `includeBenders()` swapping `cutpseudo` and `cutrelax`
 - Fixed `getObjective()` omitting the constant objective offset from the returned expression.
+- Fixed ranged constraints shifting only one of their sides by a constant in the expression, e.g. `-20 <= (x - 100 <= 20)`
 - Fixed `MatrixVariable.varMayRound()` rounding direction
 - Fixed `lotsizing_lazy` example: lock the handler's variables in `conslock` so presolve cannot aggregate them away (#1252)
 - Dual and Farkas getters for linear, knapsack, and logicor constraints now return zero when presolving has removed them.
