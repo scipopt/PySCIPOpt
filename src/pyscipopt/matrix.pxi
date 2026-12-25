@@ -180,9 +180,7 @@ def _core_dot_2d(cnp.ndarray a, cnp.ndarray x) -> np.ndarray:
     cdef int i, j, idx
 
     for i in range(m):
-        if (nonzero := np.flatnonzero(a_view[i, :])).size == 0:
-            continue
-
+        nonzero = np.flatnonzero(a_view[i, :])
         for j in range(k):
             res[i, j] = quicksum(a_view[i, idx] * x[idx, j] for idx in nonzero)
 
