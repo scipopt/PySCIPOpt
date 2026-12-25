@@ -146,6 +146,29 @@ def test_getBestSol_infeasible():
         m.getSolTime(sol)
 
 
+def test_getBestSol_after_infeasible_resolve():
+    """A previous incumbent must not survive a newly infeasible constraint."""
+    m = Model()
+    m.hideOutput()
+    x = m.addVar(vtype="B", obj=-1)
+    limit = m.addCons(x <= 1)
+    m.optimize()
+    assert m.getStatus() == "optimal"
+    assert m.getBestSol()[x] == pytest.approx(1)
+
+    m.freeTransform()
+    m.chgRhs(limit, -1)
+    m.optimize()
+    assert m.getStatus() == "infeasible"
+    assert m.getBestSol() is None
+
+    m.freeTransform()
+    m.chgRhs(limit, 0)
+    m.optimize()
+    assert m.getStatus() == "optimal"
+    assert m.getBestSol()[x] == pytest.approx(0)
+
+
 def test_hasPrimalRay():
     m = Model()
     x = m.addVar()
