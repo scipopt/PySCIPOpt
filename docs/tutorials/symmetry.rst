@@ -44,16 +44,16 @@ The Symhdlr Plugin Interface
 ============================
 
 A symmetry handler is a subclass of ``pyscipopt.Symhdlr`` that implements at least
-``symtryadd(self, symtype, perms, permvars, permvardomcenter, id, allowbdchgs)``, and is registered
+``symtryadd(self, symtype, perms, permvars, permvardomcenter, compid, allowbdchgs)``, and is registered
 with ``pyscipopt.Model.includeSymhdlr``. The arguments of ``symtryadd`` describe one component:
 
-- ``symtype``: ``0`` for permutation symmetries, ``1`` for signed permutation symmetries
+- ``symtype``: ``SCIP_SYMTYPE.PERM`` for permutation symmetries, ``SCIP_SYMTYPE.SIGNPERM`` for signed permutation symmetries
 - ``permvars``: the variables affected by symmetries
 - ``perms``: the generators of the component, as lists of indices into ``permvars``. ``perm[i] == j`` means
   that ``permvars[i]`` is mapped to ``permvars[j]``. For signed permutations the lists have length
   ``2 * len(permvars)``, and an index ``j >= len(permvars)`` stands for the reflection of ``permvars[j - len(permvars)]``.
 - ``permvardomcenter``: the centers of the variable domains for signed permutations, ``None`` otherwise
-- ``id``: the number of the component
+- ``compid``: the number of the component
 - ``allowbdchgs``: whether the handler may change variable bounds at this point
 
 It returns a dictionary with ``"success"`` (whether the handler takes the component) and, optionally,
@@ -70,7 +70,7 @@ Basic Structure
 
    class MySymhdlr(Symhdlr):
 
-       def symtryadd(self, symtype, perms, permvars, permvardomcenter, id, allowbdchgs):
+       def symtryadd(self, symtype, perms, permvars, permvardomcenter, compid, allowbdchgs):
            # ... decide whether to handle this component ...
            return {"success": True, "data": ...}
 
@@ -78,7 +78,7 @@ Basic Structure
            # ... propagate the components in symcomps ...
            return {"result": SCIP_RESULT.DIDNOTFIND}  # or REDUCEDDOM, CUTOFF, DIDNOTRUN
 
-   scip.includeSymhdlr(MySymhdlr(), "mysymhdlr", "my symmetry handler", priority=1000000, propfreq=1)
+   scip.includeSymhdlr(MySymhdlr(), "mysymhdlr", "my symmetry handler", propfreq=1)
 
 
 Example: Inspecting the Detected Symmetries
@@ -109,8 +109,8 @@ without changing how the problem is solved. We print each generator in cycle not
 
    class SymmetryPrinter(Symhdlr):
 
-       def symtryadd(self, symtype, perms, permvars, permvardomcenter, id, allowbdchgs):
-           print(f"component {id} has {len(perms)} generators")
+       def symtryadd(self, symtype, perms, permvars, permvardomcenter, compid, allowbdchgs):
+           print(f"component {compid} has {len(perms)} generators")
            for perm in perms:
                print("  ", cycles(perm, permvars))
            return {"success": False}
@@ -130,7 +130,7 @@ Let us use it on a small bin packing problem with three items and three identica
        return model
 
    model = binpacking([4, 4, 3], nbins=3, capacity=8)
-   model.includeSymhdlr(SymmetryPrinter(), "printer", "prints detected symmetries", priority=1000000)
+   model.includeSymhdlr(SymmetryPrinter(), "printer", "prints detected symmetries")
    model.hideOutput()
    model.optimize()
 
@@ -167,12 +167,12 @@ of :math:`x_j`, and lower the upper bound of :math:`x_j` to that of :math:`x_i`.
 
 .. code-block:: python
 
-   from pyscipopt import Symhdlr, SCIP_RESULT
+   from pyscipopt import Symhdlr, SCIP_RESULT, SCIP_SYMTYPE
 
    class FirstMovedSymhdlr(Symhdlr):
 
-       def symtryadd(self, symtype, perms, permvars, permvardomcenter, id, allowbdchgs):
-           if symtype != 0:
+       def symtryadd(self, symtype, perms, permvars, permvardomcenter, compid, allowbdchgs):
+           if symtype != SCIP_SYMTYPE.PERM:
                return {"success": False}
 
            pairs = []
@@ -213,13 +213,13 @@ Registering the Symmetry Handler
        symhdlr,
        "firstmoved",
        "x_i >= x_perm(i) for the first variable moved by each generator",
-       priority=1000000,
        propfreq=1,
    )
    model.optimize()
 
-The ``priority`` must exceed the ``300000`` of SCIP's own handlers for ours to be asked first, and
-``propfreq`` must be set, since its default of ``-1`` means that ``symprop`` is never called. The other
+The default ``priority`` of ``1000000`` is above the ``100000`` to ``300000`` of SCIP's own handlers, so ours
+is asked first; with a lower priority it only sees the components SCIP's handlers reject. ``propfreq`` must
+be set, since its default of ``-1`` means that ``symprop`` is never called. The other
 arguments of ``includeSymhdlr`` work as for propagators, separators and presolvers.
 
 .. note::
