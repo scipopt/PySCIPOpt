@@ -34,6 +34,7 @@ class NodeEventHandler(Eventhdlr):
         assert isinstance(boundtypes[0], SCIP_BOUNDTYPE)
         assert bound_changes[0].getBoundtype() == boundtypes[0]
         assert bound_changes[0].getBoundchgtype() == SCIP_BOUNDCHGTYPE.BRANCHING
+        assert node.getNDomchg() == (1, 0, 0, 0)
 
 
 def test_tree():
