@@ -683,6 +683,36 @@ def test_matrix_matmul_return_type():
     assert type(np.ones((2, 4, 3)) @ z) is MatrixExpr
 
 
+def test_matrix_matmul_zero_row():
+    m = Model()
+    m.hideOutput()
+    x = m.addMatrixVar(3, ub=5)
+    a = np.array([[1, 2, 3], [0, 0, 0]])
+
+    for expr in (a @ x, x @ a.T):
+        assert type(expr) is MatrixExpr
+        assert all(type(i) is Expr for i in expr)
+    assert type(np.zeros(3) @ x) is Expr
+
+    # the all-zero row is a redundant constraint here
+    m.addMatrixCons(a @ x <= np.array([6, 1]))
+    m.setObjective(x.sum(), "maximize")
+    m.optimize()
+    assert m.getStatus() == "optimal"
+    assert m.isEQ(m.getObjVal(), 5.5)
+    assert np.allclose(m.getVal(a @ x), [6, 0])
+
+
+def test_matrix_matmul_zero_row_infeasible():
+    m = Model()
+    m.hideOutput()
+    x = m.addMatrixVar(3, ub=5)
+
+    m.addMatrixCons(np.zeros((2, 3)) @ x >= 1)
+    m.optimize()
+    assert m.getStatus() == "infeasible"
+
+
 def test_matrix_sum_return_type():
     # test #1117, require returning type is MatrixExpr not MatrixVariable
     m = Model()

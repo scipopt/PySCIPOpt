@@ -20,7 +20,8 @@ cdef class LP:
             raise Warning("unrecognized objective sense")
 
     def __dealloc__(self):
-        PY_SCIP_CALL(SCIPlpiFree(&(self.lpi)))
+        if self.lpi != NULL:
+            SCIPlpiFree(&(self.lpi))
 
     def __repr__(self):
         return self.name
@@ -270,7 +271,7 @@ cdef class LP:
         lhss = []
         rhss = []
 
-        for i in range(firstrow, lastrow + 1):
+        for i in range(nrows):
             lhss.append(c_lhss[i])
             rhss.append(c_rhss[i])
 

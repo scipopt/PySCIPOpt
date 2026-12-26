@@ -1192,6 +1192,8 @@ cdef class Model(BaseModel):
             coeff = var.getObj()
             if coeff != 0:
                 objective += coeff * var
+        offset = self.getObjoffset()
+        objective += offset
         objective.normalize()
         return objective
 
@@ -6930,8 +6932,8 @@ cdef class Model(BaseModel):
         n = str_conversion(name)
         d = str_conversion(desc)
         PY_SCIP_CALL(SCIPincludeBenders(self._scip, n, d,
-                                            priority, cutlp, cutrelax, cutpseudo, shareaux,
-                                            PyBendersCopy, PyBendersFree, PyBendersInit, PyBendersExit, PyBendersInitpre,
+                                            priority, cutlp, cutpseudo, cutrelax, shareaux,
+                                            NULL, PyBendersFree, PyBendersInit, PyBendersExit, PyBendersInitpre,
                                             PyBendersExitpre, PyBendersInitsol, PyBendersExitsol, PyBendersGetvar,
                                             PyBendersCreatesub, PyBendersPresubsolve, PyBendersSolvesubconvex,
                                             PyBendersSolvesub, PyBendersPostsolve, PyBendersFreesub,
