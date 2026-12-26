@@ -2558,3 +2558,4 @@ def print_memory_in_use():
 include "basemodel.pxi"
 include "model.pxi"
 include "exact.pxi"
+include "lpexact.pxi"

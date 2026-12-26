@@ -4,6 +4,7 @@
 ### Added
 - Support for SCIP 11.0.0
 - Added `ExactModel` and `ExactVariable` for exact (rational) solving with SCIP 11; their ordinary methods take and return `Fraction`s, and `RowExact`/`ColumnExact` gained getters
+- Added `LPExact` to build and solve LPs in exact rational arithmetic through SCIP 11's exact LP interface
 ### Fixed
 ### Changed
 ### Removed
