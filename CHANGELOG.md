@@ -3,6 +3,7 @@
 ## Unreleased
 ### Added
 - Support for SCIP 11.0.0
+- Added the `Symhdlr` plugin base class and `SymComp` with `includeSymhdlr()`, `inferVarLbSym()` and `inferVarUbSym()` for SCIP 11 symmetry handlers
 ### Fixed
 ### Changed
 - Adapted to the SCIP 11 API: new `copysymhdlrs` argument of `SCIPcopy`/`SCIPcopyOrig`, `nsymprop` of `SCIPnodeGetNDomchg` and `enable` of `SCIPincludeIISfinder`; SCIP 11 is now required
