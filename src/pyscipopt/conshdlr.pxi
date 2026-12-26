@@ -216,10 +216,13 @@ cdef SCIP_RETCODE PyConsExitsol (SCIP* scip, SCIP_CONSHDLR* conshdlr, SCIP_CONS*
     return SCIP_OKAY
 
 cdef SCIP_RETCODE PyConsDelete (SCIP* scip, SCIP_CONSHDLR* conshdlr, SCIP_CONS* cons, SCIP_CONSDATA** consdata) noexcept with gil:
+    cdef Constraint PyCons = getPyCons(cons)
     PyConshdlr = getPyConshdlr(conshdlr)
-    PyCons = getPyCons(cons)
     assert <Constraint>consdata[0] == PyCons
     PyConshdlr.consdelete(PyCons)
+    # Invalidate pointer, unless PyCons belongs to the original constraint. See issue #604.
+    if PyCons.scip_cons == cons:
+        PyCons.scip_cons = NULL
     consdata[0] = NULL
     Py_DECREF(PyCons)
     return SCIP_OKAY
@@ -241,6 +244,7 @@ cdef SCIP_RETCODE PyConsTrans (SCIP* scip, SCIP_CONSHDLR* conshdlr, SCIP_CONS* s
             PySourceCons.isInitial(), PySourceCons.isSeparated(), PySourceCons.isEnforced(), PySourceCons.isChecked(),
             PySourceCons.isPropagated(), PySourceCons.isLocal(), PySourceCons.isModifiable(), PySourceCons.isDynamic(),
             PySourceCons.isRemovable(), PySourceCons.isStickingAtNode()))
+        Py_INCREF(PySourceCons)
     return SCIP_OKAY
 
 cdef SCIP_RETCODE PyConsInitlp (SCIP* scip, SCIP_CONSHDLR* conshdlr, SCIP_CONS** conss, int nconss, SCIP_Bool* infeasible) noexcept with gil:

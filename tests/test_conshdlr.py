@@ -1,5 +1,6 @@
 import os
 import runpy
+import weakref
 
 import pytest
 
@@ -286,3 +287,38 @@ def test_lotsizing_lazy_example():
     ns = runpy.run_path(example, run_name="__main__")
     assert ns["sils_obj"] == pytest.approx(57)
     assert ns["sils_cut_obj"] == pytest.approx(57)
+
+
+@pytest.mark.parametrize("nsolves", [0, 1, 3])
+def test_conshdlr_cons_lifetime(nsolves):
+    class DummyConshdlr(Conshdlr):
+        def conscheck(self, constraints, solution, checkintegrality, checklprows, printreason, completely):
+            return {"result": SCIP_RESULT.FEASIBLE}
+
+        def consenfolp(self, constraints, nusefulconss, solinfeasible):
+            return {"result": SCIP_RESULT.FEASIBLE}
+
+        def conslock(self, constraint, locktype, nlockspos, nlocksneg):
+            pass
+
+    class Data:
+        pass
+
+    model = Model()
+    model.addVar()
+    conshdlr = DummyConshdlr()
+    model.includeConshdlr(conshdlr, "dummy", "dummy")
+    cons = model.createCons(conshdlr, "cons")
+    cons.data = Data()
+    data = weakref.ref(cons.data)
+    model.addPyCons(cons)
+
+    for _ in range(nsolves):
+        model.optimize()
+        model.freeTransform()
+    assert cons.name == "cons"
+
+    model.free()
+    assert cons.name == ""
+    del cons
+    assert data() is None

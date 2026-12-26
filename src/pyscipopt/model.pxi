@@ -4311,8 +4311,11 @@ cdef class Model(BaseModel):
             constraint to add
 
         """
-        PY_SCIP_CALL(SCIPaddCons(self._scip, cons.scip_cons))
+        cdef SCIP_CONS* scip_cons = cons.scip_cons
+
+        PY_SCIP_CALL(SCIPaddCons(self._scip, scip_cons))
         Py_INCREF(cons)
+        PY_SCIP_CALL(SCIPreleaseCons(self._scip, &scip_cons))
 
     def addVarSOS1(self, Constraint cons, Variable var, weight):
         """
