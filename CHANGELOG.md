@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Added
+- Support for SCIP 11.0.0
 ### Fixed
 ### Changed
 ### Removed
