@@ -284,18 +284,18 @@ def test_objLim():
 def test_getStage():
     m = Model() 
 
-    assert m.getStage() == SCIP_STAGE.PROBLEM
+    assert m.getStage() is SCIP_STAGE.PROBLEM
     assert m.getStageName() == "PROBLEM"
 
     x = m.addVar()
     m.addCons(x >= 1)    
     
-    assert m.getStage() == SCIP_STAGE.PROBLEM
+    assert m.getStage() is SCIP_STAGE.PROBLEM
     assert m.getStageName() == "PROBLEM" 
 
     m.optimize()
 
-    assert m.getStage() == SCIP_STAGE.SOLVED
+    assert m.getStage() is SCIP_STAGE.SOLVED
     assert m.getStageName() == "SOLVED"
 
 def test_getObjective():
@@ -304,6 +304,23 @@ def test_getObjective():
     m.addVar(obj=3, name="x2")
 
     assert str(m.getObjective()) == "Expr({Term(x1): 2.0, Term(x2): 3.0})"
+
+def test_getObjective_with_offset():
+    m = Model()
+    x = m.addVar(name="x", lb=2, ub=4)
+    m.setObjective(2 * x + 7)
+    
+    assert str(m.getObjective()) == "Expr({Term(): 7.0, Term(x): 2.0})"
+
+def test_getObjective_with_zero_offset():
+    m = Model()
+    x = m.addVar(name="x")
+    m.setObjective(2 * x + 0)
+    objective = m.getObjective()
+
+    assert m.isEQ(m.getObjoffset(), 0)
+    # zero offset should be eliminated by normalization
+    assert str(objective) == "Expr({Term(x): 2.0})"
 
 def test_getTreesizeEstimation():
     m = Model()
