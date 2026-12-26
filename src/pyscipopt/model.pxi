@@ -7623,7 +7623,7 @@ cdef class Model(BaseModel):
         PY_SCIP_CALL( SCIPapplyCutsProbing(self._scip, &cutoff) )
         return cutoff
 
-    def includeIISfinder(self, IISfinder iisfinder, name, desc, priority=10000, freq=1):
+    def includeIISfinder(self, IISfinder iisfinder, name, desc, priority=10000, freq=1, enable=True):
         """
         Include an IIS (Irreducible Infeasible Set) finder handler.
 
@@ -7639,6 +7639,8 @@ cdef class Model(BaseModel):
             priority of the IISfinder (#todo description)
         freq : int, optional
             frequency for calling IIS finder
+        enable : bool, optional
+            whether the IIS finder is enabled; can be changed later with the parameter ``iis/<name>/enable``
 
         """
         cdef SCIP_IISFINDER* scip_iisfinder
@@ -7648,7 +7650,7 @@ cdef class Model(BaseModel):
 
         iisfinder.iis = IIS()
 
-        PY_SCIP_CALL(SCIPincludeIISfinder(self._scip, nam, des, priority, True, PyiisfinderCopy, PyiisfinderFree,
+        PY_SCIP_CALL(SCIPincludeIISfinder(self._scip, nam, des, priority, enable, PyiisfinderCopy, PyiisfinderFree,
                                          PyiisfinderExec, <SCIP_IISFINDERDATA*> iisfinder))
 
         scip_iisfinder = SCIPfindIISfinder(self._scip, nam)

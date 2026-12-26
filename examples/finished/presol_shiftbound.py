@@ -238,7 +238,10 @@ if __name__ == "__main__":
         "presolving/trivial/maxrounds",
         "propagating/dualfix/maxprerounds",
         "propagating/probing/maxprerounds",
-        "propagating/symmetry/maxprerounds",
+        "symmetries/rowcol/maxprerounds",
+        "symmetries/sst/maxprerounds",
+        "symmetries/lexorbred/maxprerounds",
+        "symmetries/folding/maxprerounds",
         "constraints/linear/maxprerounds",
     ):
         model.setParam(key, 0)
