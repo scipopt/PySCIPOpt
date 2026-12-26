@@ -70,27 +70,27 @@ def test_operations_quadratic(model):
     assert expr[x] == 0.0
     assert expr[y] == 0.0
     assert expr[CONST] == 0.0
-    assert expr[Term(x,x)] == 1.0
+    assert expr[Term(x) * Term(x)] == 1.0
 
     expr = x*y
     assert isinstance(expr, Expr)
     assert expr[x] == 0.0
     assert expr[y] == 0.0
     assert expr[CONST] == 0.0
-    assert expr[Term(x,y)] == 1.0
+    assert expr[Term(x) * Term(y)] == 1.0
 
     expr = (x - 1)*(y + 1)
     assert isinstance(expr, Expr)
     assert expr[x] == 1.0
     assert expr[y] == -1.0
     assert expr[CONST] == -1.0
-    assert expr[Term(x,y)] == 1.0
+    assert expr[Term(x) * Term(y)] == 1.0
 
 def test_power_for_quadratic(model):
     m, x, y, z = model
     expr = x**2 + x + 1
     assert isinstance(expr, Expr)
-    assert expr[Term(x,x)] == 1.0
+    assert expr[Term(x) * Term(x)] == 1.0
     assert expr[x] == 1.0
     assert expr[CONST] == 1.0
     assert len(expr.terms) == 3
@@ -105,8 +105,8 @@ def test_operations_poly(model):
     assert expr[x] == 0.0
     assert expr[y] == 0.0
     assert expr[CONST] == 0.0
-    assert expr[Term(x,x,x)] == 1.0
-    assert expr[Term(y,y)] == 2.0
+    assert expr[Term(x) * Term(x) * Term(x)] == 1.0
+    assert expr[Term(y) * Term(y)] == 2.0
     assert expr.terms == (x**3 + 2*y**2).terms
 
 def test_degree(model):
@@ -193,6 +193,31 @@ def test_ranged(model):
 
     with pytest.raises(TypeError):
         ranged = (1 <= x + 2*y <= 5)
+
+def test_ranged_constant(model):
+    m, x, y, z = model
+    for ranged in (
+        3 <= (x + 2*y - 10 <= 5),
+        (x + 2*y - 10 <= 5) >= 3,
+        (x + 2*y - 10 >= 3) <= 5,
+    ):
+        assert isinstance(ranged, ExprCons)
+        assert ranged._lhs == 13.0
+        assert ranged._rhs == 15.0
+        assert ranged.expr[y] == 2.0
+        assert ranged.expr[CONST] == 0.0
+
+    # the constant is on the other side
+    five = quicksum([5])
+    for ranged in (
+        1 <= (x <= five),
+        (x >= quicksum([1])) <= 5,
+    ):
+        assert ranged._lhs == 1.0
+        assert ranged._rhs == 5.0
+    ranged = 3 <= (x + 2*y - 10 <= five)
+    assert ranged._lhs == 13.0
+    assert ranged._rhs == 15.0
 
 def test_equation(model):
     m, x, y, z = model

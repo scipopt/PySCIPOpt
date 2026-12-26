@@ -2,27 +2,52 @@
 
 ## Unreleased
 ### Added
+- Support for SCIP 11.0.0
 - Added the `Symhdlr` plugin base class and `SymComp` with `includeSymhdlr()`, `inferVarLbSym()` and `inferVarUbSym()` for SCIP 11 symmetry handlers
+### Fixed
+### Changed
+- Adapted to the SCIP 11 API: new `copysymhdlrs` argument of `SCIPcopy`/`SCIPcopyOrig`, `nsymprop` of `SCIPnodeGetNDomchg` and `enable` of `SCIPincludeIISfinder`; SCIP 11 is now required
+### Removed
+
+## 6.4.0 - 2026.12.24
+### Added
+- Support for SCIP 10.1.1
+- Added `ExactModel`, which enables SCIP's exact solving mode on construction, and the new types `ExactVariable`, `ExactSolution`, `ExactEvent` and `ExactBoundChange`. Full support for exact solving should come in the next major release.
 - Added the following methods with tests: `nodesSharePath()`, `nodesGetCommonAncestor()`, `getFocusDepth()`, `getRootNode()`, `wasNodeLastBranchParent()`
 - Added `getCountedSols()` to retrieve the solutions collected by `count()` (#906)
 - Added docstrings to the bundled stubs in release wheels for Python 3.10 and later.
 - Added more type annotations and deprecation markers to the stubs.
 - Added tests for `getObjVal()` and `getVal()`
 - Added `addConsLinear()` to add linear constraints from variables and coefficients without building an expression
+- Added `SCIP_BOUNDTYPE` and `SCIP_BOUNDCHGTYPE` enums
+- Added missing SCIP constants: `SCIP_EVENTTYPE.TYPECHANGED`/`IMPLTYPECHANGED`, `SCIP_PROPTIMING.NONE`/`ALWAYS`, `SCIP_PRESOLTIMING.FINAL`/`ALWAYS`/`MAX`, `SCIP_HEURTIMING.NONE`/`AFTERNODE`/`AFTERPLUNGE`, `SCIP_RESULT.DELAYNODE`, `SCIP_ROWORIGINTYPE.CONSHDLR`
 ### Fixed
+- Fixed `LP()` segfaulting when LPI wasn't successfully created.
+- Fixed `Constant @ MatrixExpr` returning the integer `0` instead of an `Expr` for all-zero rows of the constant matrix, which made e.g. `addMatrixCons(A @ x <= b)` fail
+- Fixed `LP.getSides()` reading out of bounds and returning wrong values for `firstrow > 0`
+- Fixed segfault when a model with a custom Benders' decomposition is copied, e.g. by a heuristic
+- Fixed `includeBenders()` swapping `cutpseudo` and `cutrelax`
+- Fixed `getObjective()` omitting the constant objective offset from the returned expression.
+- Fixed ranged constraints shifting only one of their sides by a constant in the expression, e.g. `-20 <= (x - 100 <= 20)`
 - Fixed `MatrixVariable.varMayRound()` rounding direction
 - Fixed `lotsizing_lazy` example: lock the handler's variables in `conslock` so presolve cannot aggregate them away (#1252)
 - Dual and Farkas getters for linear, knapsack, and logicor constraints now return zero when presolving has removed them.
 - Fixed incorrect `getObjVal()` result when called before `getBestSol()` (e.g., in event handlers).
 - Fixed `getDualsolKnapsack()` and `getDualfarkasKnapsack()` returning 0 for original constraints, and the handler check in `getVarsAnd()` that could never fail
 ### Changed
-- Adapted to the SCIP 11 API: new `copysymhdlrs` argument of `SCIPcopy`/`SCIPcopyOrig`, `nsymprop` of `SCIPnodeGetNDomchg` and `enable` of `SCIPincludeIISfinder`; SCIP 11 is now required
+- Replaced SCIP constant classes with `IntEnum` and `IntFlag`, including enum return values and type annotations (#1286).
+- Speed up enum-returning getters and plugin callbacks with precomputed lookup tables
+- Deprecated `Model.enableExactSolving()`, `Model.isExact()`, `Model.allowNegSlackExact()`, `Model.branchLPExact()` and `Model.addRowExact()`
+- Split `Model` into `BaseModel` (methods shared with exact solving) and `Model(BaseModel)` (floating-point methods). The public-facing `Model` is unchanged, `BaseModel` is only used internally.
 - Replaced `format()` with f-strings in examples
 - Refactor general expression conversion into per-class `to_scip_expr` recursion
 - Made expression fields read-only to prevent accidental runtime modification
+- Expression fields now use concrete Cython types (`double`/`list`), so values are converted on construction
 - Methods taking a list of variables (e.g. `addConsKnapsack()`) no longer convert it to a NumPy array to check its dimension
 - Speed up `PowExpr._evaluate` via the C-level API
 - `PowExpr._evaluate` now raises `ValueError("math domain error")` for a negative base with a non-integer exponent and `OverflowError` when the result overflows.
+- Faster construction of polynomial expressions (`Term()` creation, comparison, and multiplication are cheaper).
+- `Term` now accepts a single argument (`Variable` or `None`) instead of multiple arguments
 ### Removed
 - Removed support for Python 3.8
 

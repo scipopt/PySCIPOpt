@@ -20,7 +20,8 @@ cdef class LP:
             raise Warning("unrecognized objective sense")
 
     def __dealloc__(self):
-        PY_SCIP_CALL(SCIPlpiFree(&(self.lpi)))
+        if self.lpi != NULL:
+            SCIPlpiFree(&(self.lpi))
 
     def __repr__(self):
         return self.name
@@ -270,7 +271,7 @@ cdef class LP:
         lhss = []
         rhss = []
 
-        for i in range(firstrow, lastrow + 1):
+        for i in range(nrows):
             lhss.append(c_lhss[i])
             rhss.append(c_rhss[i])
 
@@ -538,7 +539,7 @@ cdef class LP:
 
         Returns
         -------
-        tuple of (list of int, list of int)
+        tuple of (list of SCIP_BASESTAT, list of SCIP_BASESTAT)
             Column basis statuses and row basis statuses.
 
         """
@@ -550,8 +551,8 @@ cdef class LP:
 
         PY_SCIP_CALL(SCIPlpiGetBase(self.lpi, c_cstat, c_rstat))
 
-        cstat = [c_cstat[i] for i in range(ncols)]
-        rstat = [c_rstat[i] for i in range(nrows)]
+        cstat = [_ENUMS[PY_SCIP_BASESTAT][c_cstat[i]] for i in range(ncols)]
+        rstat = [_ENUMS[PY_SCIP_BASESTAT][c_rstat[i]] for i in range(nrows)]
 
         free(c_rstat)
         free(c_cstat)
