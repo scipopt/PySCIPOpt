@@ -23,8 +23,10 @@ To download SCIP please either use the pre-built SCIP Optimization Suite availab
       - PySCIPOpt
     * - 11.0.0
       - 7.0
+    * - 10.1.1
+      - 6.4
     * - 10.0.2
-      - 6.2  
+      - 6.2, 6.3
     * - 10.0.1
       - 6.1
     * - 10.0.0
