@@ -4,7 +4,7 @@
 ### Added
 - Support for SCIP 11.0.0
 - Added `SCIP_BOUNDCHGTYPE.SYMINFER` and the `enable` argument of `includeIISfinder()`
-- Added the `Symhdlr` plugin base class and `SymComp` with `includeSymhdlr()`, `inferVarLbSym()` and `inferVarUbSym()` for SCIP 11 symmetry handlers
+- Added the `Symhdlr` plugin base class and `SymComp` with `includeSymhdlr()`, `inferVarLbSym()` and `inferVarUbSym()` for SCIP 11 symmetry handlers, and the `SCIP_SYMTYPE` enum
 ### Fixed
 - Fixed `examples/finished/presol_shiftbound.py` setting a parameter SCIP 11 removed
 ### Changed

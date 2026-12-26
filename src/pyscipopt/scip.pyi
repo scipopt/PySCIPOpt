@@ -1729,7 +1729,7 @@ class Model(BaseModel):
         symhdlr: Symhdlr,
         name: str,
         desc: str,
-        priority: int = 0,
+        priority: int = 1000000,
         proppriority: int = 0,
         sepapriority: int = 0,
         presolpriority: int = 0,
@@ -1995,6 +1995,10 @@ class PY_SCIP_BOUNDCHGTYPE(IntEnum):
     CONSINFER = ...
     PROPINFER = ...
     SYMINFER = ...
+
+class PY_SCIP_SYMTYPE(IntEnum):
+    PERM = ...
+    SIGNPERM = ...
 
 class PY_SCIP_BOUNDTYPE(IntEnum):
     LOWER = ...
@@ -2481,7 +2485,7 @@ class Symhdlr:
         perms: Incomplete,
         permvars: Incomplete,
         permvardomcenter: Incomplete,
-        id: Incomplete,
+        compid: Incomplete,
         allowbdchgs: Incomplete,
     ) -> Incomplete: ...
 

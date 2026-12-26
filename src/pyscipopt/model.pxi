@@ -6848,7 +6848,7 @@ cdef class Model(BaseModel):
         prop.model = self
         self._plugins.append(prop)
 
-    def includeSymhdlr(self, Symhdlr symhdlr, name, desc, priority=0, proppriority=0, sepapriority=0,
+    def includeSymhdlr(self, Symhdlr symhdlr, name, desc, priority=1000000, proppriority=0, sepapriority=0,
                        presolpriority=0, propfreq=-1, sepafreq=-1, delayprop=False, delaysepa=False,
                        maxbounddist=1.0, maxprerounds=-1, proptiming=SCIP_PROPTIMING_BEFORELP,
                        presoltiming=SCIP_PRESOLTIMING_FAST):
@@ -6864,7 +6864,9 @@ cdef class Model(BaseModel):
         desc : str
             description of symmetry handler
         priority : int, optional
-            priority for trying to add the handler to symmetry components (Default value = 0)
+            priority for trying to add the handler to symmetry components; SCIP's own handlers use 100000 to 300000
+            and take every component they can handle, so with a lower priority the handler is only asked for the
+            components they reject (Default value = 1000000)
         proppriority : int, optional
             priority for propagation (Default value = 0)
         sepapriority : int, optional
@@ -6891,16 +6893,17 @@ cdef class Model(BaseModel):
         """
         n = str_conversion(name)
         d = str_conversion(desc)
-        symhdlr._symcompdata = []
+        symhdlr.model = self
+        symhdlr.name = str(name)
+        if symhdlr._symcomps is None:
+            symhdlr._symcomps = {}
+        self._plugins.append(symhdlr)
         PY_SCIP_CALL(SCIPincludeSymhdlr(self._scip, n, d, priority, proppriority, sepapriority, presolpriority,
                                         propfreq, sepafreq, delayprop, delaysepa, maxbounddist, maxprerounds,
                                         proptiming, presoltiming, PySymhdlrTryAdd, NULL, PySymhdlrFree,
                                         PySymhdlrInit, PySymhdlrExit, PySymhdlrInitsol, PySymhdlrExitsol,
                                         PySymhdlrSepaLP, PySymhdlrSepaSol, PySymhdlrProp, PySymhdlrResProp,
                                         PySymhdlrPresol, <SCIP_SYMHDLRDATA*> symhdlr))
-        symhdlr.model = self
-        symhdlr.name = name
-        self._plugins.append(symhdlr)
 
     def inferVarLbSym(self, Variable var, lb, SymComp symcomp, inferinfo, force=False):
         """

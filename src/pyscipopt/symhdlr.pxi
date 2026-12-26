@@ -11,10 +11,14 @@ cdef class SymComp:
 
     @property
     def name(self):
+        if self.scip_symcomp == NULL:
+            return ""
         return bytes(SCIPsymcompGetName(self.scip_symcomp)).decode('utf-8')
 
     @property
     def data(self):
+        if self.scip_symcomp == NULL:
+            return None
         return <object>SCIPsymcompGetData(self.scip_symcomp)
 
     def ptr(self):
@@ -23,7 +27,8 @@ cdef class SymComp:
 cdef class Symhdlr:
     cdef public Model model
     cdef public str name
-    cdef list _symcompdata
+    cdef dict _symcomps
+    cdef list _permvars
 
     def symfree(self):
         '''calls destructor and frees memory of symmetry handler'''
@@ -45,8 +50,14 @@ cdef class Symhdlr:
         '''informs symmetry handler that the branch and bound process data is being freed'''
         pass
 
-    def symtryadd(self, symtype, perms, permvars, permvardomcenter, id, allowbdchgs):
-        '''tries to add a symmetry handling method for the given symmetries'''
+    def symtryadd(self, symtype, perms, permvars, permvardomcenter, compid, allowbdchgs):
+        '''tries to add a symmetry handling method for the symmetry component compid
+
+        Each permutation in perms is a list of indices into permvars, which is the same list for all components.
+        For SCIP_SYMTYPE.PERM, perm[i] is the image of permvars[i]. For SCIP_SYMTYPE.SIGNPERM, a permutation has
+        length 2 * len(permvars): index len(permvars) + i stands for permvars[i] reflected at permvardomcenter[i].
+        Return a dictionary with "success" and, on success, "data" (available as SymComp.data), "naddedconss",
+        "nchgbds" and "naggrvars".'''
         raise NotImplementedError("symtryadd() is a fundamental callback and should be implemented in the derived class")
 
     def symsepalp(self, symcomps, allowlocal, depth):
@@ -62,7 +73,10 @@ cdef class Symhdlr:
         return {"result": SCIP_DIDNOTRUN}
 
     def symresprop(self, symcomp, confvar, inferinfo, bdtype, relaxedbd):
-        '''resolves the given conflicting bound, that was reduced by the given symmetry component'''
+        '''resolves the given conflicting bound, that was reduced by the given symmetry component
+
+        The reason has to be reported with SCIPaddConflictLb() and friends, which PySCIPOpt does not wrap yet, so
+        keep the default DIDNOTFIND: returning SUCCESS can make SCIP cut off optimal solutions.'''
         return {"result": SCIP_DIDNOTFIND}
 
     def sympresol(self, symcomps, nrounds, presoltiming,
@@ -75,8 +89,29 @@ cdef class Symhdlr:
 cdef Symhdlr getPySymhdlr(SCIP_SYMHDLR* symhdlr):
     return <Symhdlr>SCIPsymhdlrGetData(symhdlr)
 
-cdef list getPySymComps(SCIP_SYMCOMP** symcomps, int nsymcomps):
-    return [SymComp.create(symcomps[i]) for i in range(nsymcomps)]
+cdef SymComp getPySymComp(Symhdlr PySymhdlr, SCIP_SYMCOMP* symcomp):
+    cdef size_t ptr = <size_t>symcomp
+    pysymcomp = PySymhdlr._symcomps.get(ptr)
+    if pysymcomp is None:
+        pysymcomp = SymComp.create(symcomp)
+        PySymhdlr._symcomps[ptr] = pysymcomp
+    return pysymcomp
+
+cdef list getPySymComps(Symhdlr PySymhdlr, SCIP_SYMCOMP** symcomps, int nsymcomps):
+    return [getPySymComp(PySymhdlr, symcomps[i]) for i in range(nsymcomps)]
+
+cdef list getPyPermvars(Symhdlr PySymhdlr, SCIP_VAR** permvars, int npermvars):
+    cdef int i
+    cdef list cached = PySymhdlr._permvars
+    if cached is not None and len(cached) == npermvars:
+        for i in range(npermvars):
+            if (<Variable>cached[i]).scip_var != permvars[i]:
+                break
+        else:
+            return list(cached)
+    cached = [PySymhdlr.model._getOrCreateVar(permvars[i]) for i in range(npermvars)]
+    PySymhdlr._permvars = cached
+    return list(cached)
 
 cdef SCIP_RETCODE PySymhdlrTryAdd (SCIP* scip, SCIP_SYMHDLR* symhdlr, SYM_SYMTYPE symtype, int** perms, int nperms,
                                    SCIP_VAR** permvars, int npermvars, SCIP_Real* permvardomcenter, SCIP_HASHMAP* permvarmap,
@@ -85,13 +120,13 @@ cdef SCIP_RETCODE PySymhdlrTryAdd (SCIP* scip, SCIP_SYMHDLR* symhdlr, SYM_SYMTYP
     cdef int permlen = npermvars if symtype == SYM_SYMTYPE_PERM else 2 * npermvars
     PySymhdlr = getPySymhdlr(symhdlr)
     pyperms = [[perms[p][i] for i in range(permlen)] for p in range(nperms)]
-    pypermvars = [Variable.create(permvars[i]) for i in range(npermvars)]
     if permvardomcenter == NULL:
         pydomcenter = None
     else:
         pydomcenter = [permvardomcenter[i] for i in range(npermvars)]
 
-    result_dict = PySymhdlr.symtryadd(symtype, pyperms, pypermvars, pydomcenter, id, allowbdchgs)
+    result_dict = PySymhdlr.symtryadd(_ENUMS[PY_SCIP_SYMTYPE][symtype], pyperms,
+                                      getPyPermvars(PySymhdlr, permvars, npermvars), pydomcenter, id, allowbdchgs)
     assert isinstance(result_dict, dict), "symtryadd() must return a dictionary."
     success[0] = result_dict.get("success", False)
     naddedconss[0] = result_dict.get("naddedconss", 0)
@@ -99,7 +134,7 @@ cdef SCIP_RETCODE PySymhdlrTryAdd (SCIP* scip, SCIP_SYMHDLR* symhdlr, SYM_SYMTYP
     naggrvars[0] = result_dict.get("naggrvars", 0)
     if success[0]:
         data = result_dict.get("data")
-        PySymhdlr._symcompdata.append(data)
+        Py_INCREF(data)
         symcompdata[0] = <SCIP_SYMCOMPDATA*>data
     return SCIP_OKAY
 
@@ -110,29 +145,41 @@ cdef SCIP_RETCODE PySymhdlrFree (SCIP* scip, SCIP_SYMHDLR* symhdlr) noexcept wit
 
 cdef SCIP_RETCODE PySymhdlrInit (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SYMCOMP** symcomps, int nsymcomps) noexcept with gil:
     PySymhdlr = getPySymhdlr(symhdlr)
-    PySymhdlr.syminit(getPySymComps(symcomps, nsymcomps))
+    PySymhdlr.syminit(getPySymComps(PySymhdlr, symcomps, nsymcomps))
     return SCIP_OKAY
 
 cdef SCIP_RETCODE PySymhdlrExit (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SYMCOMP** symcomps, int nsymcomps) noexcept with gil:
+    cdef int i
+    cdef SymComp pysymcomp
+    cdef void* data
     PySymhdlr = getPySymhdlr(symhdlr)
-    PySymhdlr.symexit(getPySymComps(symcomps, nsymcomps))
-    PySymhdlr._symcompdata.clear()
+    try:
+        PySymhdlr.symexit(getPySymComps(PySymhdlr, symcomps, nsymcomps))
+    finally:
+        for i in range(nsymcomps):
+            data = SCIPsymcompGetData(symcomps[i])
+            if data != NULL:
+                Py_DECREF(<object>data)
+            pysymcomp = PySymhdlr._symcomps.pop(<size_t>symcomps[i], None)
+            if pysymcomp is not None:
+                pysymcomp.scip_symcomp = NULL
+        PySymhdlr._permvars = None
     return SCIP_OKAY
 
 cdef SCIP_RETCODE PySymhdlrInitsol (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SYMCOMP** symcomps, int nsymcomps) noexcept with gil:
     PySymhdlr = getPySymhdlr(symhdlr)
-    PySymhdlr.syminitsol(getPySymComps(symcomps, nsymcomps))
+    PySymhdlr.syminitsol(getPySymComps(PySymhdlr, symcomps, nsymcomps))
     return SCIP_OKAY
 
 cdef SCIP_RETCODE PySymhdlrExitsol (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SYMCOMP** symcomps, int nsymcomps, SCIP_Bool restart) noexcept with gil:
     PySymhdlr = getPySymhdlr(symhdlr)
-    PySymhdlr.symexitsol(getPySymComps(symcomps, nsymcomps), restart)
+    PySymhdlr.symexitsol(getPySymComps(PySymhdlr, symcomps, nsymcomps), restart)
     return SCIP_OKAY
 
 cdef SCIP_RETCODE PySymhdlrSepaLP (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SYMCOMP** symcomps, int nsymcomps,
                                    SCIP_RESULT* result, SCIP_Bool allowlocal, int depth) noexcept with gil:
     PySymhdlr = getPySymhdlr(symhdlr)
-    result_dict = PySymhdlr.symsepalp(getPySymComps(symcomps, nsymcomps), allowlocal, depth)
+    result_dict = PySymhdlr.symsepalp(getPySymComps(PySymhdlr, symcomps, nsymcomps), allowlocal, depth)
     result[0] = result_dict.get("result", <SCIP_RESULT>result[0])
     return SCIP_OKAY
 
@@ -140,22 +187,23 @@ cdef SCIP_RETCODE PySymhdlrSepaSol (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SOL*
                                     SCIP_RESULT* result, SCIP_Bool allowlocal, int depth) noexcept with gil:
     PySymhdlr = getPySymhdlr(symhdlr)
     solution = Solution.create(scip, sol)
-    result_dict = PySymhdlr.symsepasol(solution, getPySymComps(symcomps, nsymcomps), allowlocal, depth)
+    result_dict = PySymhdlr.symsepasol(solution, getPySymComps(PySymhdlr, symcomps, nsymcomps), allowlocal, depth)
     result[0] = result_dict.get("result", <SCIP_RESULT>result[0])
     return SCIP_OKAY
 
 cdef SCIP_RETCODE PySymhdlrProp (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SYMCOMP** symcomps, int nsymcomps,
                                  SCIP_PROPTIMING proptiming, SCIP_RESULT* result) noexcept with gil:
     PySymhdlr = getPySymhdlr(symhdlr)
-    result_dict = PySymhdlr.symprop(getPySymComps(symcomps, nsymcomps), proptiming)
+    result_dict = PySymhdlr.symprop(getPySymComps(PySymhdlr, symcomps, nsymcomps), _ENUMS[PY_SCIP_PROPTIMING][proptiming])
     result[0] = result_dict.get("result", <SCIP_RESULT>result[0])
     return SCIP_OKAY
 
 cdef SCIP_RETCODE PySymhdlrResProp (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SYMCOMP* symcomp, SCIP_VAR* infervar, int inferinfo,
                                     SCIP_BOUNDTYPE boundtype, SCIP_BDCHGIDX* bdchgidx, SCIP_Real relaxedbd, SCIP_RESULT* result) noexcept with gil:
     PySymhdlr = getPySymhdlr(symhdlr)
-    confvar = Variable.create(infervar)
-    result_dict = PySymhdlr.symresprop(SymComp.create(symcomp), confvar, inferinfo, boundtype, relaxedbd)
+    confvar = PySymhdlr.model._getOrCreateVar(infervar)
+    result_dict = PySymhdlr.symresprop(getPySymComp(PySymhdlr, symcomp), confvar, inferinfo,
+                                       _ENUMS[PY_SCIP_BOUNDTYPE][boundtype], relaxedbd)
     result[0] = result_dict.get("result", <SCIP_RESULT>result[0])
     return SCIP_OKAY
 
@@ -177,8 +225,8 @@ cdef SCIP_RETCODE PySymhdlrPresol (SCIP* scip, SCIP_SYMHDLR* symhdlr, SCIP_SYMCO
     result_dict["nupgdconss"]   = nupgdconss[0]
     result_dict["nchgcoefs"]    = nchgcoefs[0]
     result_dict["nchgsides"]    = nchgsides[0]
-    result_dict["result"]       = result[0]
-    PySymhdlr.sympresol(getPySymComps(symcomps, nsymcomps), nrounds, presoltiming,
+    result_dict["result"]       = _ENUMS[PY_SCIP_RESULT][result[0]]
+    PySymhdlr.sympresol(getPySymComps(PySymhdlr, symcomps, nsymcomps), nrounds, _ENUMS[PY_SCIP_PRESOLTIMING][presoltiming],
                         nnewfixedvars, nnewaggrvars, nnewchgvartypes, nnewchgbds, nnewholes,
                         nnewdelconss, nnewaddconss, nnewupgdconss, nnewchgcoefs, nnewchgsides, result_dict)
     result[0]       = result_dict["result"]
