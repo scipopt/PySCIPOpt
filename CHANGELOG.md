@@ -5,6 +5,7 @@
 - Support for SCIP 11.0.0
 ### Fixed
 ### Changed
+- Adapted to the SCIP 11 API: new `copysymhdlrs` argument of `SCIPcopy`/`SCIPcopyOrig`, `nsymprop` of `SCIPnodeGetNDomchg` and `enable` of `SCIPincludeIISfinder`; SCIP 11 is now required
 ### Removed
 
 ## 6.4.0 - 2026.12.24

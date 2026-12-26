@@ -966,7 +966,7 @@ cdef class Node:
         cdef int nbranchings
         cdef int nconsprop
         cdef int nprop
-        SCIPnodeGetNDomchg(self.scip_node, &nbranchings, &nconsprop, &nprop)
+        SCIPnodeGetNDomchg(self.scip_node, &nbranchings, &nconsprop, &nprop, NULL)
         return nbranchings, nconsprop, nprop
 
     def getDomchg(self):
