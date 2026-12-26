@@ -311,7 +311,7 @@ def model():
     s.setIntParam("propagating/maxrounds", 0)
     s.setIntParam("propagating/maxroundsroot", 0)
     # turn off symmetry handling
-    s.setIntParam("misc/usesymmetry", 0)
+    s.setBoolParam("symmetries/enabled", False)
     # turn off some cuts
     s.setIntParam("separating/strongcg/freq", -1)
     s.setIntParam("separating/gomory/freq", -1)
