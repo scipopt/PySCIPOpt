@@ -68,9 +68,6 @@ cdef Variable getPyVar(SCIP_VAR* var):
     return <Variable>vardata
 
 
-cdef SCIP_RETCODE PyBendersCopy (SCIP* scip, SCIP_BENDERS* benders, SCIP_Bool threadsafe) noexcept with gil:
-    return SCIP_OKAY
-
 cdef SCIP_RETCODE PyBendersFree (SCIP* scip, SCIP_BENDERS* benders) noexcept with gil:
     cdef SCIP_BENDERSDATA* bendersdata
     bendersdata = SCIPbendersGetData(benders)
@@ -135,7 +132,7 @@ cdef SCIP_RETCODE PyBendersPresubsolve (SCIP* scip, SCIP_BENDERS* benders, SCIP_
         solution = None
     else:
         solution = Solution.create(scip, sol)
-    enfotype = type
+    enfotype = _ENUMS[PY_SCIP_BENDERSENFOTYPE][type]
     result_dict = PyBenders.benderspresubsolve(solution, enfotype, checkint)
     infeasible[0] = result_dict.get("infeasible", False)
     auxviol[0] = result_dict.get("auxviol", False)
@@ -179,7 +176,7 @@ cdef SCIP_RETCODE PyBendersPostsolve (SCIP* scip, SCIP_BENDERS* benders, SCIP_SO
         solution = None
     else:
         solution = Solution.create(scip, sol)
-    enfotype = type
+    enfotype = _ENUMS[PY_SCIP_BENDERSENFOTYPE][type]
     mergecandidates = []
     for i in range(nmergecands):
         mergecandidates.append(mergecands[i])

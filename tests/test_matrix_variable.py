@@ -481,6 +481,20 @@ def test_MatrixVariable_attributes():
     assert x.getAvgSol().tolist() == [[5, 6], [2, 8]]
     assert x.varMayRound().tolist() == [[True, True], [True, True]]
 
+
+def test_matrix_var_may_round_direction():
+    m = Model()
+    x = m.addMatrixVar((2,), vtype="I")
+    # downward rounding is blocked; upward rounding is allowed
+    m.addVarLocks(x[0], nlocksdown=1, nlocksup=0)
+    # downward rounding is allowed; upward rounding is blocked
+    m.addVarLocks(x[1], nlocksdown=0, nlocksup=1)
+
+    assert x.varMayRound().tolist() == [False, True]
+    assert x.varMayRound("down").tolist() == [False, True]
+    assert x.varMayRound("up").tolist() == [True, False]
+
+
 @pytest.mark.skip(reason="Performance test")
 def test_add_cons_performance():
     start_orig = time()
@@ -667,6 +681,36 @@ def test_matrix_matmul_return_type():
 
     # test ND @ 2D → ND
     assert type(np.ones((2, 4, 3)) @ z) is MatrixExpr
+
+
+def test_matrix_matmul_zero_row():
+    m = Model()
+    m.hideOutput()
+    x = m.addMatrixVar(3, ub=5)
+    a = np.array([[1, 2, 3], [0, 0, 0]])
+
+    for expr in (a @ x, x @ a.T):
+        assert type(expr) is MatrixExpr
+        assert all(type(i) is Expr for i in expr)
+    assert type(np.zeros(3) @ x) is Expr
+
+    # the all-zero row is a redundant constraint here
+    m.addMatrixCons(a @ x <= np.array([6, 1]))
+    m.setObjective(x.sum(), "maximize")
+    m.optimize()
+    assert m.getStatus() == "optimal"
+    assert m.isEQ(m.getObjVal(), 5.5)
+    assert np.allclose(m.getVal(a @ x), [6, 0])
+
+
+def test_matrix_matmul_zero_row_infeasible():
+    m = Model()
+    m.hideOutput()
+    x = m.addMatrixVar(3, ub=5)
+
+    m.addMatrixCons(np.zeros((2, 3)) @ x >= 1)
+    m.optimize()
+    assert m.getStatus() == "infeasible"
 
 
 def test_matrix_sum_return_type():

@@ -98,6 +98,7 @@ def test_lp():
     cstat, rstat = myLP.getBase()
     assert len(cstat) == myLP.ncols()
     assert len(rstat) == myLP.nrows()
+    assert all(isinstance(s, SCIP_BASESTAT) for s in cstat + rstat)
     assert all(s in (SCIP_BASESTAT.LOWER, SCIP_BASESTAT.BASIC,
                      SCIP_BASESTAT.UPPER, SCIP_BASESTAT.ZERO) for s in cstat)
     assert all(s in (SCIP_BASESTAT.LOWER, SCIP_BASESTAT.BASIC,
@@ -112,3 +113,14 @@ def test_lp():
     cstat2, rstat2 = myLP.getBase()
     assert cstat2 == cstat
     assert rstat2 == rstat
+
+
+def test_getSides_range():
+    lp = LP()
+    lp.addCols(4 * [[]])
+    lp.addRows([[(i, 1.0)] for i in range(4)], lhss=[1.0, 2.0, 3.0, 4.0], rhss=[11.0, 12.0, 13.0, 14.0])
+
+    assert lp.getSides() == ([1.0, 2.0, 3.0, 4.0], [11.0, 12.0, 13.0, 14.0])
+    assert lp.getSides(2) == ([3.0, 4.0], [13.0, 14.0])
+    assert lp.getSides(1, 2) == ([2.0, 3.0], [12.0, 13.0])
+    assert lp.getSides(3, 3) == ([4.0], [14.0])
