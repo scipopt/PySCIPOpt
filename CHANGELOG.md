@@ -3,6 +3,7 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed `copyLargeNeighborhoodSearch()` segfaulting or fixing the wrong variables after presolving has removed variables, and segfaulting when given transformed variables
 ### Changed
 ### Removed
 

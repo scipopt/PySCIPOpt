@@ -56,3 +56,80 @@ def test_sub_sol():
     # both the sub_solution and the real optimum should be in the solution pool
     assert heur_sol in found_solutions
     assert opt_sol in found_solutions
+
+
+def build_model():
+    """Returns a model and its variables by name. Presolving keeps x, y and z and removes the others as their names say."""
+    m = Model()
+    m.hideOutput()
+    fixed = m.addVar("fixed", "I", lb=3, ub=3)
+    x, y, z = (m.addVar(name, "I", ub=9) for name in "xyz")
+    aggregated = m.addVar("aggregated", "I", ub=30)
+    multi_aggregated = m.addVar("multi_aggregated", "C", ub=100)
+
+    m.addCons(aggregated == 2 * x + 1)
+    m.addCons(multi_aggregated == x + 2 * y + 3 * z + fixed)
+    m.addCons(2 * x + 3 * y + z >= 17)
+    m.addCons(4 * x + y + 2 * z >= 23)
+    m.addCons(3 * x + 4 * y + 2 * z >= 25)
+    m.setObjective(5 * x + 4 * y + 3 * z)
+
+    return m, {var.name: var for var in m.getVars()}
+
+
+@pytest.mark.parametrize("transformed", [False, True])
+@pytest.mark.parametrize("fixings", [
+    {"x": 2},
+    {"x": 2, "z": 5},
+    {"fixed": 3},
+    {"aggregated": 5},
+    {"multi_aggregated": 30},
+    {"fixed": 3, "z": 2, "aggregated": 11},
+    # infeasible
+    {"fixed": 4},
+    {"x": 3, "aggregated": 5},
+])
+def test_copy_after_presolving(fixings, transformed):
+    # fixing the variables before presolving shows what the copy has to find
+    reference, variables = build_model()
+    for name, val in fixings.items():
+        reference.addCons(variables[name] == val)
+    reference.optimize()
+
+    m, variables = build_model()
+    m.presolve()
+    status = {name: m.getTransformedVar(var).getStatus() for name, var in variables.items()}
+    assert status == {"fixed": "FIXED", "x": "LOOSE", "y": "LOOSE", "z": "LOOSE",
+                      "aggregated": "AGGREGATED", "multi_aggregated": "MULTAGGR"}
+
+    to_fix = [variables[name] for name in fixings]
+    if transformed:
+        to_fix = [m.getTransformedVar(var) for var in to_fix]
+    copy = m.copyLargeNeighborhoodSearch(to_fix, list(fixings.values()))
+    copy.hideOutput()
+    copy.optimize()
+
+    assert copy.getStatus() == reference.getStatus()
+    if copy.getStatus() == "optimal":
+        assert copy.isEQ(copy.getObjVal(), reference.getObjVal())
+
+
+def test_copy_before_solving():
+    m, variables = build_model()
+    copy = m.copyLargeNeighborhoodSearch([variables["x"]], [2])
+    copy.hideOutput()
+    copy.optimize()
+    assert copy.isEQ(copy.getObjVal(), 39)
+
+
+def test_sub_sol_after_presolving():
+    m, variables = build_model()
+    z, aggregated = variables["z"], variables["aggregated"]
+
+    my_heur = MyHeur(m, fix_vars=[z, aggregated], fix_vals=[2, 11])
+    m.includeHeur(my_heur, "name", "description", "Y", timingmask=SCIP_HEURTIMING.BEFORENODE, usessubscip=True)
+    m.optimize()
+
+    assert my_heur.used
+    assert [2, 11] in [[sol[z], sol[aggregated]] for sol in m.getSols()]
+    assert m.isEQ(m.getObjVal(), 36)
