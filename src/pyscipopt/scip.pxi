@@ -57,7 +57,7 @@ include "nodesel.pxi"
 include "matrix.pxi"
 
 # recommended SCIP version; major version is required
-MAJOR = 10
+MAJOR = 11
 MINOR = 0
 PATCH = 0
 
