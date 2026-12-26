@@ -281,6 +281,28 @@ def test_matrix_sum_initial_where(axis, keepdims, kwargs):
     assert (np_res == scip_res).all()
 
 
+@pytest.mark.parametrize("axis", [None, 0, (0, 1)])
+@pytest.mark.parametrize("keepdims", [False, True])
+def test_matrix_sum_initial_expr(axis, keepdims):
+    m = Model()
+    x = m.addMatrixVar((2, 3))
+    y = m.addVar()
+
+    for initial in (y, 2 * y + 1, y * y):
+        res = x.sum(axis=axis, keepdims=keepdims, initial=initial)
+        expected = x.sum(axis=axis, keepdims=keepdims)
+        assert np.shape(res) == np.shape(expected)
+        for expr, without in zip(np.ravel(res), np.ravel(expected)):
+            assert expr.terms == (without + initial).terms
+
+    # nonlinear expressions
+    res = x.sum(axis=axis, keepdims=keepdims, initial=sqrt(y))
+    assert all(isinstance(expr, GenExpr) for expr in np.ravel(res))
+
+    with pytest.raises(ValueError, match="`initial` must be a scalar"):
+        x.sum(axis=axis, keepdims=keepdims, initial=x[0])
+
+
 def test_matrix_sum_where_variables():
     m = Model()
     x = m.addMatrixVar(3, ub=1)
@@ -300,6 +322,17 @@ def test_matrix_sum_out():
     np.sum(x, axis=0, out=out)
     for expr, expected in zip(out, x.sum(axis=0)):
         assert expr.terms == expected.terms
+
+
+@pytest.mark.parametrize(
+    "axis, shape", [(0, (5, 3)), (0, (1, 3)), (0, (2,)), (None, (3,)), (None, (1,))]
+)
+def test_matrix_sum_out_wrong_shape(axis, shape):
+    x = Model().addMatrixVar((2, 3))
+
+    # would be broadcast without the check, except for (2,)
+    with pytest.raises(ValueError, match="`out` has shape"):
+        np.sum(x, axis=axis, out=np.empty(shape, dtype=object))
 
 
 @pytest.mark.skip(reason="Performance test")
