@@ -3,6 +3,8 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed segfault when a model with a constraint handler is solved repeatedly
+- Fixed `addPyCons()` not releasing the constraint, which leaked it together with its `data`
 ### Changed
 ### Removed
 
