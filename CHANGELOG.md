@@ -3,6 +3,7 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
 ### Changed
 ### Removed
 
