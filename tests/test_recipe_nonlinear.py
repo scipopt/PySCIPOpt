@@ -66,4 +66,4 @@ def test_nonlinear_objective_replaces_old_objective():
     assert model.getObjectiveSense() == "maximize"
 
     model.optimize()
-    assert abs(model.getObjVal() - 5) < 1e-4
+    assert model.isFeasEQ(model.getObjVal(), 5)
