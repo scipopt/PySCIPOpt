@@ -2881,14 +2881,11 @@ cdef class Model(BaseModel):
         assert SCIPgetStage(self._scip) == 1, "addExprNonlinear cannot be called in stage %i." % SCIPgetStage(self._scip)
         assert cons.isNonlinear(), "addExprNonlinear can only be called with nonlinear constraints."
 
-        cdef Constraint temp_cons
-        cdef SCIP_EXPR* scip_expr
-
-        temp_cons = self.addCons(expr <= 0)
-        scip_expr = SCIPgetExprNonlinear(temp_cons.scip_cons)
+        cdef GenExpr gen_expr = buildGenExprObj(expr)
+        cdef SCIP_EXPR* scip_expr = gen_expr.to_scip_expr(self._scip)
 
         PY_SCIP_CALL(SCIPaddExprNonlinear(self._scip, cons.scip_cons, scip_expr, coef))
-        self.delCons(temp_cons)
+        PY_SCIP_CALL(SCIPreleaseExpr(self._scip, &scip_expr))
 
     def addConsCoeff(self, Constraint cons, Variable var, coeff):
         """
