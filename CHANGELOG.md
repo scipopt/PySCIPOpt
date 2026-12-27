@@ -3,6 +3,7 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed `translateSubSol()` assigning values to the wrong variables when the copy orders its variables differently, and raising an `AssertionError` for nonlinear models
 ### Changed
 ### Removed
 

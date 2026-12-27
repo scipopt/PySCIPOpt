@@ -7816,17 +7816,27 @@ cdef class Model(BaseModel):
 		solution : Solution
 			The corresponding solution in the main model
         """
-        cdef SCIP_VAR** vars
         cdef SCIP_SOL* real_sol
         cdef SCIP_SOL* subscip_sol = sol.sol
         cdef SCIP_HEUR* _heur
         cdef SCIP_Bool success
         cdef int i
+        cdef int n_copied = 0
         cdef _VarArray wrapper
         
-        assert sub_model.getNVars(False) >= self.getNVars(True), "The sub_model must have at least as many variables as the main model."
+        # SCIP copies the active variables in order, but getVars() groups the copies by type.
+        # Relaxation-only variables are not copied, SCIP expects NULL for them.
+        main_vars = self.getVars(True)
+        sub_vars = sorted(sub_model.getVars(False), key=lambda var: var.getIndex())
+        wrapper = _VarArray(main_vars)
+        for i, var in enumerate(main_vars):
+            if var.isRelaxationOnly():
+                wrapper.ptr[i] = NULL
+            else:
+                assert n_copied < len(sub_vars), "The sub_model must have a copy of every variable of the main model that is not relaxation-only."
+                wrapper.ptr[i] = (<Variable>sub_vars[n_copied]).scip_var
+                n_copied += 1
 
-        wrapper = _VarArray(sub_model.getVars(False))
         _heur = SCIPfindHeur(self._scip, str_conversion(heur.name))
         PY_SCIP_CALL( SCIPtranslateSubSol(self._scip, sub_model._scip, subscip_sol, _heur, wrapper.ptr, &real_sol) )
         solution = Solution.create(self._scip, real_sol)
