@@ -353,6 +353,28 @@ def test_addExprNonLinear():
     assert m.isEQ(m.getVal(y), 2)
     assert m.isEQ(m.getVal(z), 27)
 
+@pytest.mark.parametrize("get_expr, coef, expected", [
+    (lambda x: x**2 + 1, 1, 1.5**0.5),
+    (lambda x: x**3 + 2, 1, 1),
+    (lambda x: sqrt(x) + 2, 1, 1),
+    (lambda x: 2*x, 1, 5**0.5 - 1),
+    (lambda x: 2*x + 1, -1, 6**0.5 + 1),
+    (lambda x: 0*x + 3, 1, 1),
+])
+def test_addExprNonlinear_constant_and_linear(get_expr, coef, expected):
+    m = Model()
+    x = m.addVar("x", lb=0, ub=10)
+    m.setObjective(x, "maximize")
+
+    c = m.addCons(x**2 <= 4)
+    m.addExprNonlinear(c, get_expr(x), coef)
+    assert m.getNConss() == 1
+
+    m.optimize()
+
+    assert m.getStatus() == "optimal"
+    assert m.getVal(x) == pytest.approx(expected, abs=1e-4)
+
 def test_nonlinear_lhs_rhs():
     from helpers.utils import random_nlp_1
 
