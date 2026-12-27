@@ -7530,7 +7530,7 @@ cdef class Model(BaseModel):
         freq : int, optional
             frequency for calling IIS finder
         enable : bool, optional
-            whether the IIS finder is enabled; can be changed later with the parameter ``iis/<name>/enable``
+            whether the IIS finder is enabled (Default value = True)
 
         """
         cdef SCIP_IISFINDER* scip_iisfinder
