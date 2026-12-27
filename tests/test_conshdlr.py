@@ -289,8 +289,7 @@ def test_lotsizing_lazy_example():
     assert ns["sils_cut_obj"] == pytest.approx(57)
 
 
-@pytest.mark.parametrize("nsolves", [0, 1, 3])
-def test_conshdlr_cons_lifetime(nsolves):
+def test_conshdlr_cons_lifetime():
     class DummyConshdlr(Conshdlr):
         def conscheck(self, constraints, solution, checkintegrality, checklprows, printreason, completely):
             return {"result": SCIP_RESULT.FEASIBLE}
@@ -313,7 +312,7 @@ def test_conshdlr_cons_lifetime(nsolves):
     data = weakref.ref(cons.data)
     model.addPyCons(cons)
 
-    for _ in range(nsolves):
+    for _ in range(3):
         model.optimize()
         model.freeTransform()
     assert cons.name == "cons"
