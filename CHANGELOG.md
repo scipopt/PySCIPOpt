@@ -3,6 +3,8 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
+- Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions
 - Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
 ### Changed
 ### Removed
