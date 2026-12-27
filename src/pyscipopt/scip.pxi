@@ -51,6 +51,7 @@ include "presol.pxi"
 include "pricer.pxi"
 include "propagator.pxi"
 include "sepa.pxi"
+include "symhdlr.pxi"
 include "reader.pxi"
 include "relax.pxi"
 include "nodesel.pxi"
@@ -339,6 +340,10 @@ class PY_SCIP_BOUNDCHGTYPE(_ScipEnum):
     CONSINFER = SCIP_BOUNDCHGTYPE_CONSINFER
     PROPINFER = SCIP_BOUNDCHGTYPE_PROPINFER
     SYMINFER  = SCIP_BOUNDCHGTYPE_SYMINFER
+
+class PY_SCIP_SYMTYPE(_ScipEnum):
+    PERM     = SYM_SYMTYPE_PERM
+    SIGNPERM = SYM_SYMTYPE_SIGNPERM
 
 class PY_SCIP_BENDERSENFOTYPE(_ScipEnum):
     LP     = SCIP_BENDERSENFOTYPE_LP

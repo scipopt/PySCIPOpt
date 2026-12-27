@@ -33,18 +33,18 @@ Let us create a simple infeasible model and then generate an IIS for it.
 
 .. code-block:: python
 
-x1 = model.addVar("x1", vtype="B")
-x2 = model.addVar("x2", vtype="B")
-x3 = model.addVar("x3", vtype="B")
+    x1 = model.addVar("x1", vtype="B")
+    x2 = model.addVar("x2", vtype="B")
+    x3 = model.addVar("x3", vtype="B")
 
-# These four constraints cannot be satisfied simultaneously
-model.addCons(x1 + x2 == 1, name="c1")
-model.addCons(x2 + x3 == 1, name="c2")
-model.addCons(x1 + x3 == 1, name="c3")
-model.addCons(x1 + x2 + x3 <= 0, name="c4")
+    # These four constraints cannot be satisfied simultaneously
+    model.addCons(x1 + x2 == 1, name="c1")
+    model.addCons(x2 + x3 == 1, name="c2")
+    model.addCons(x1 + x3 == 1, name="c3")
+    model.addCons(x1 + x2 + x3 <= 0, name="c4")
 
-model.optimize()
-iis = model.generateIIS()
+    model.optimize()
+    iis = model.generateIIS()
 
 When you run this code, SCIP will output a log showing the progress of finding the IIS:
 

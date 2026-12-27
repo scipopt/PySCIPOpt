@@ -31,6 +31,8 @@ from pyscipopt.scip      import Pricer as Pricer
 from pyscipopt.scip      import Prop as Prop
 from pyscipopt.scip      import Reader as Reader
 from pyscipopt.scip      import Sepa as Sepa
+from pyscipopt.scip      import Symhdlr as Symhdlr
+from pyscipopt.scip      import SymComp as SymComp
 from pyscipopt.scip      import LP as LP
 from pyscipopt.scip      import IISfinder as IISfinder 
 from pyscipopt.scip      import PY_SCIP_LPPARAM as SCIP_LPPARAM
@@ -63,6 +65,7 @@ from pyscipopt.scip      import PY_SCIP_BRANCHDIR       as SCIP_BRANCHDIR
 from pyscipopt.scip      import PY_SCIP_BENDERSENFOTYPE as SCIP_BENDERSENFOTYPE
 from pyscipopt.scip      import PY_SCIP_BOUNDTYPE       as SCIP_BOUNDTYPE
 from pyscipopt.scip      import PY_SCIP_BOUNDCHGTYPE    as SCIP_BOUNDCHGTYPE
+from pyscipopt.scip      import PY_SCIP_SYMTYPE         as SCIP_SYMTYPE
 from pyscipopt.scip      import PY_SCIP_ROWORIGINTYPE as SCIP_ROWORIGINTYPE
 from pyscipopt.scip      import PY_SCIP_SOLORIGIN as SCIP_SOLORIGIN
 from pyscipopt.scip      import PY_SCIP_NODETYPE as SCIP_NODETYPE

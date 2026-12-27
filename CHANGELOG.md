@@ -3,6 +3,7 @@
 ## Unreleased
 ### Added
 - Support for SCIP 11.0.0
+- Added symmetry handler plugins
 ### Fixed
 ### Changed
 - `Node.getNDomchg()` returns a fourth value, the bound changes from symmetry handlers
