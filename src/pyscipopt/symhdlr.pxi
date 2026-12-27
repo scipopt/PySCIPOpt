@@ -51,13 +51,7 @@ cdef class Symhdlr:
         pass
 
     def symtryadd(self, symtype, perms, permvars, permvardomcenter, compid, allowbdchgs):
-        '''tries to add a symmetry handling method for the symmetry component compid
-
-        Each permutation in perms is a list of indices into permvars, which is the same list for all components.
-        For SCIP_SYMTYPE.PERM, perm[i] is the image of permvars[i]. For SCIP_SYMTYPE.SIGNPERM, a permutation has
-        length 2 * len(permvars): index len(permvars) + i stands for permvars[i] reflected at permvardomcenter[i].
-        Return a dictionary with "success" and, on success, "data" (available as SymComp.data), "naddedconss",
-        "nchgbds" and "naggrvars".'''
+        '''tries to add a symmetry handling method for the symmetry component compid'''
         raise NotImplementedError("symtryadd() is a fundamental callback and should be implemented in the derived class")
 
     def symsepalp(self, symcomps, allowlocal, depth):
@@ -73,10 +67,7 @@ cdef class Symhdlr:
         return {"result": SCIP_DIDNOTRUN}
 
     def symresprop(self, symcomp, confvar, inferinfo, bdtype, relaxedbd):
-        '''resolves the given conflicting bound, that was reduced by the given symmetry component
-
-        The reason has to be reported with SCIPaddConflictLb() and friends, which PySCIPOpt does not wrap yet, so
-        keep the default DIDNOTFIND: returning SUCCESS can make SCIP cut off optimal solutions.'''
+        '''resolves the given conflicting bound, that was reduced by the given symmetry component'''
         return {"result": SCIP_DIDNOTFIND}
 
     def sympresol(self, symcomps, nrounds, presoltiming,

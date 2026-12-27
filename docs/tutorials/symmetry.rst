@@ -217,9 +217,7 @@ Registering the Symmetry Handler
    )
    model.optimize()
 
-The default ``priority`` of ``1000000`` is above the ``100000`` to ``300000`` of SCIP's own handlers, so ours
-is asked first; with a lower priority it only sees the components SCIP's handlers reject. ``propfreq`` must
-be set, since its default of ``-1`` means that ``symprop`` is never called. The other
+``propfreq`` must be set, since its default of ``-1`` means that ``symprop`` is never called. The other
 arguments of ``includeSymhdlr`` work as for propagators, separators and presolvers.
 
 .. note::

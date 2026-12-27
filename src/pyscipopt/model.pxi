@@ -6864,9 +6864,7 @@ cdef class Model(BaseModel):
         desc : str
             description of symmetry handler
         priority : int, optional
-            priority for trying to add the handler to symmetry components; SCIP's own handlers use 100000 to 300000
-            and take every component they can handle, so with a lower priority the handler is only asked for the
-            components they reject (Default value = 1000000)
+            priority for trying to add the handler to symmetry components (Default value = 1000000)
         proppriority : int, optional
             priority for propagation (Default value = 0)
         sepapriority : int, optional

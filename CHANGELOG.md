@@ -3,7 +3,7 @@
 ## Unreleased
 ### Added
 - Support for SCIP 11.0.0
-- Added the `Symhdlr` plugin base class and `SymComp` with `includeSymhdlr()`, `inferVarLbSym()` and `inferVarUbSym()` for SCIP 11 symmetry handlers, and the `SCIP_SYMTYPE` enum
+- Added symmetry handler plugins
 ### Fixed
 ### Changed
 - `Node.getNDomchg()` returns a fourth value, the bound changes from symmetry handlers
