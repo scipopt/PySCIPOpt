@@ -569,9 +569,9 @@ cdef class Model(BaseModel):
         self._bestSol = <Solution> sourceModel._bestSol
         n = str_conversion(problemName)
         if origcopy:
-            PY_SCIP_CALL(SCIPcopyOrig(sourceModel._scip, self._scip, NULL, NULL, n, enablepricing, threadsafe, True, self._valid))
+            PY_SCIP_CALL(SCIPcopyOrig(sourceModel._scip, self._scip, NULL, NULL, n, enablepricing, True, threadsafe, True, self._valid))
         else:
-            PY_SCIP_CALL(SCIPcopy(sourceModel._scip, self._scip, NULL, NULL, n, globalcopy, enablepricing, threadsafe, True, self._valid))
+            PY_SCIP_CALL(SCIPcopy(sourceModel._scip, self._scip, NULL, NULL, n, globalcopy, enablepricing, True, threadsafe, True, self._valid))
 
     def getFirstPrimalBound(self):
         """
@@ -7513,7 +7513,7 @@ cdef class Model(BaseModel):
         PY_SCIP_CALL( SCIPapplyCutsProbing(self._scip, &cutoff) )
         return cutoff
 
-    def includeIISfinder(self, IISfinder iisfinder, name, desc, priority=10000, freq=1):
+    def includeIISfinder(self, IISfinder iisfinder, name, desc, priority=10000, freq=1, enable=True):
         """
         Include an IIS (Irreducible Infeasible Set) finder handler.
 
@@ -7529,6 +7529,8 @@ cdef class Model(BaseModel):
             priority of the IISfinder (#todo description)
         freq : int, optional
             frequency for calling IIS finder
+        enable : bool, optional
+            whether the IIS finder is enabled (Default value = True)
 
         """
         cdef SCIP_IISFINDER* scip_iisfinder
@@ -7538,7 +7540,7 @@ cdef class Model(BaseModel):
 
         iisfinder.iis = IIS()
 
-        PY_SCIP_CALL(SCIPincludeIISfinder(self._scip, nam, des, priority, PyiisfinderCopy, PyiisfinderFree,
+        PY_SCIP_CALL(SCIPincludeIISfinder(self._scip, nam, des, priority, enable, PyiisfinderCopy, PyiisfinderFree,
                                          PyiisfinderExec, <SCIP_IISFINDERDATA*> iisfinder))
 
         scip_iisfinder = SCIPfindIISfinder(self._scip, nam)

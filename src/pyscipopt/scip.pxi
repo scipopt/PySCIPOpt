@@ -338,6 +338,7 @@ class PY_SCIP_BOUNDCHGTYPE(_ScipEnum):
     BRANCHING = SCIP_BOUNDCHGTYPE_BRANCHING
     CONSINFER = SCIP_BOUNDCHGTYPE_CONSINFER
     PROPINFER = SCIP_BOUNDCHGTYPE_PROPINFER
+    SYMINFER  = SCIP_BOUNDCHGTYPE_SYMINFER
 
 class PY_SCIP_BENDERSENFOTYPE(_ScipEnum):
     LP     = SCIP_BENDERSENFOTYPE_LP
@@ -687,7 +688,7 @@ cdef class BoundChange:
         Returns
         -------
         PY_SCIP_BOUNDCHGTYPE
-            BRANCHING, CONSINFER or PROPINFER
+            BRANCHING, CONSINFER, PROPINFER or SYMINFER
 
         """
         return _ENUMS[PY_SCIP_BOUNDCHGTYPE][SCIPboundchgGetBoundchgtype(self.scip_boundchg)]
@@ -954,20 +955,23 @@ cdef class Node:
 
     def getNDomchg(self):
         """
-        Retrieve the number of bound changes due to branching, constraint propagation, and propagation.
+        Retrieve the number of bound changes due to branching, constraint propagation, propagation,
+        and symmetry handler propagation.
 
         Returns
         -------
         nbranchings : int
         nconsprop : int
         nprop : int
+        nsymprop : int
 
         """
         cdef int nbranchings
         cdef int nconsprop
         cdef int nprop
-        SCIPnodeGetNDomchg(self.scip_node, &nbranchings, &nconsprop, &nprop)
-        return nbranchings, nconsprop, nprop
+        cdef int nsymprop
+        SCIPnodeGetNDomchg(self.scip_node, &nbranchings, &nconsprop, &nprop, &nsymprop)
+        return nbranchings, nconsprop, nprop, nsymprop
 
     def getDomchg(self):
         """

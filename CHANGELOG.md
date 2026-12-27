@@ -5,6 +5,7 @@
 - Support for SCIP 11.0.0
 ### Fixed
 ### Changed
+- `Node.getNDomchg()` returns a fourth value, the bound changes from symmetry handlers
 ### Removed
 
 ## 6.4.0 - 2026.12.24
