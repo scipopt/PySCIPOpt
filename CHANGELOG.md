@@ -5,7 +5,10 @@
 ### Fixed
 - Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
 - Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions
+- Fixed segfault when a model with a constraint handler is solved repeatedly
+- Fixed `addPyCons()` not releasing the constraint, which leaked it together with its `data`
 ### Changed
+- `consdelete` is now also called for the original constraint, when the problem is freed
 ### Removed
 
 ## 6.4.0 - 2026.12.24
