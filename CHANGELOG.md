@@ -3,11 +3,11 @@
 ## Unreleased
 ### Added
 - Support for SCIP 11.0.0
-- Added `ExactModel` and `ExactVariable` for exact (rational) solving with SCIP 11; their ordinary methods take and return `Fraction`s, and `RowExact`/`ColumnExact` gained getters
+- Full support for exact solving through `ExactModel`
 ### Fixed
 ### Changed
 ### Removed
-- Removed `Model.enableExactSolving()`, `Model.isExact()`, `Model.allowNegSlackExact()`, `Model.branchLPExact()` and `Model.addRowExact()`; use `ExactModel`, which exposes the last three as `allowNegSlack()`, `branchLP()` and `addRow()`
+- Removed the deprecated `Model.enableExactSolving()`, `isExact()`, `allowNegSlackExact()`, `branchLPExact()` and `addRowExact()`; use `ExactModel`
 
 ## 6.4.0 - 2026.12.24
 ### Added
