@@ -97,6 +97,29 @@ def test_add_matrixVar():
     assert m.isEQ(sol_matrix.sum(), 1)
 
 
+@pytest.mark.parametrize("flag, getter", [
+    ("initial", "isInitial"),
+    ("separate", "isSeparated"),
+    ("enforce", "isEnforced"),
+    ("check", "isChecked"),
+    ("propagate", "isPropagated"),
+    ("modifiable", "isModifiable"),
+    ("dynamic", "isDynamic"),
+    ("removable", "isRemovable"),
+    ("stickingatnode", "isStickingAtNode"),
+])
+def test_addMatrixCons_flags(flag, getter):
+    m = Model()
+    x = m.addMatrixVar((2,))
+
+    for value in (True, False):
+        conss = m.addMatrixCons(x <= 1, **{flag: value})
+        assert [getattr(cons, getter)() for cons in conss] == [value, value]
+
+    conss = m.addMatrixCons(x <= 1, **{flag: np.array([True, False])})
+    assert [getattr(cons, getter)() for cons in conss] == [True, False]
+
+
 def index_from_name(name: str) -> list:
     name = name[2:]
     return list(map(int, name.split("_")))
