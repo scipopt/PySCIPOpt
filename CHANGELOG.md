@@ -10,6 +10,7 @@
 - Fixed the recipe `set_nonlinear_objective()` keeping the coefficients and offset of the previous objective
 - Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
 - Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
+- Fixed `addMatrixVar()` rejecting arrays for `lb`, `ub`, `vtype` etc. when `shape` is an integer, and creating integer variables for `vtype="IMPLINT"`
 ### Changed
 - `consdelete` is now also called for the original constraint, when the problem is freed
 ### Removed
