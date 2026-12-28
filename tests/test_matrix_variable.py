@@ -258,6 +258,71 @@ def test_matrix_sum_result(axis, keepdims):
     assert np_res.shape == scip_res.shape
 
 
+@pytest.mark.parametrize(
+    "axis, keepdims, kwargs",
+    [
+        (None, False, {"initial": 5}),
+        ((0, 2), True, {"initial": 5, "where": [[True], [False]]}),
+        (1, False, {"where": np.arange(6).reshape((1, 2, 3)) % 2 == 0}),
+        (0, True, {"where": False}),
+    ],
+)
+def test_matrix_sum_initial_where(axis, keepdims, kwargs):
+    _getVal = np.vectorize(lambda e: e[CONST])
+    a = np.arange(1, 7).reshape((1, 2, 3))
+
+    np_res = np.sum(a, axis=axis, keepdims=keepdims, **kwargs)
+    scip_res = np.sum(a.view(MatrixExpr), axis=axis, keepdims=keepdims, **kwargs)
+    scip_res = np.asarray(_getVal(scip_res))
+    assert np.shape(np_res) == scip_res.shape
+    assert (np_res == scip_res).all()
+
+
+def test_matrix_sum_initial_expr():
+    m = Model()
+    x = m.addMatrixVar((2, 3))
+    y = m.addVar()
+
+    for initial in (y, 2 * y + 1, y * y):
+        res = x.sum(axis=0, initial=initial)
+        expected = x.sum(axis=0)
+        assert np.shape(res) == np.shape(expected)
+        for expr, without in zip(np.ravel(res), np.ravel(expected)):
+            assert expr.terms == (without + initial).terms
+
+    # nonlinear expressions
+    res = x.sum(axis=0, initial=sqrt(y))
+    assert all(isinstance(expr, GenExpr) for expr in np.ravel(res))
+
+    with pytest.raises(ValueError, match="`initial` must be a scalar"):
+        x.sum(axis=0, initial=x[0])
+
+
+def test_matrix_sum_where_variables():
+    m = Model()
+    x = m.addMatrixVar(3, ub=1)
+
+    m.setObjective(x.sum(where=[True, False, True]), "maximize")
+    assert [v.getObj() for v in x] == [1, 0, 1]
+
+    with pytest.raises(ValueError):
+        x.sum(where=[True, False])
+
+
+def test_matrix_sum_out():
+    m = Model()
+    x = m.addMatrixVar((2, 3))
+    out = np.empty(3, dtype=object)
+
+    np.sum(x, axis=0, out=out)
+    for expr, expected in zip(out, x.sum(axis=0)):
+        assert expr.terms == expected.terms
+
+    # would be broadcast without the check
+    with pytest.raises(ValueError, match="`out` has shape"):
+        np.sum(x, axis=0, out=np.empty((5, 3), dtype=object))
+
+
 @pytest.mark.skip(reason="Performance test")
 @pytest.mark.parametrize("n", [100])
 def test_matrix_sum_axis_is_none_performance(n):
@@ -309,6 +374,14 @@ def test_matrix_mean():
 
     assert isinstance(x.mean(), Expr)
     assert isinstance(x.mean(1), MatrixExpr)
+
+
+def test_matrix_mean_where():
+    model = Model()
+    x = model.addMatrixVar(3)
+
+    model.setObjective(x.mean(where=[True, False, True]))
+    assert [v.getObj() for v in x] == [0.5, 0, 0.5]
 
 
 @pytest.mark.skip(reason="Performance test")
