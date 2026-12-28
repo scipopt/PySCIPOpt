@@ -2,12 +2,10 @@
 
 ## Unreleased
 ### Added
-- Support for SCIP 11.0.0
 - Full support for exact solving through `ExactModel`
 ### Fixed
 ### Changed
 ### Removed
-- Removed the deprecated `Model.enableExactSolving()`, `isExact()`, `allowNegSlackExact()`, `branchLPExact()` and `addRowExact()`; use `ExactModel`
 
 ## 6.4.0 - 2026.12.24
 ### Added

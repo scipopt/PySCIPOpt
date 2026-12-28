@@ -196,7 +196,7 @@ def test_solutions():
 
 
 def test_no_exact_names():
-    for cls in (Model, Variable, ExactModel, ExactVariable):
+    for cls in (Variable, ExactModel, ExactVariable):
         leaked = [n for n in dir(cls) if "Exact" in n and not n.startswith("_")]
         assert leaked == [], leaked
     m = ExactModel()

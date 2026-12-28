@@ -52,7 +52,6 @@ include "presol.pxi"
 include "pricer.pxi"
 include "propagator.pxi"
 include "sepa.pxi"
-include "symhdlr.pxi"
 include "reader.pxi"
 include "relax.pxi"
 include "nodesel.pxi"
@@ -986,7 +985,7 @@ cdef class Node:
         cdef int nbranchings
         cdef int nconsprop
         cdef int nprop
-        SCIPnodeGetNDomchg(self.scip_node, &nbranchings, &nconsprop, &nprop, NULL)
+        SCIPnodeGetNDomchg(self.scip_node, &nbranchings, &nconsprop, &nprop)
         return nbranchings, nconsprop, nprop
 
     def getDomchg(self):

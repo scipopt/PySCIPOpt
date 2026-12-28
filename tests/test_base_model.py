@@ -107,7 +107,10 @@ def test_plugin_sees_the_same_model_object():
 def test_exact_model_skeleton(tmp_path):
     assert ExactModel.__mro__[:2] == (ExactModel, BaseModel)
     assert {"addRow", "allowNegSlack", "branchLP"} <= set(vars(ExactModel))
-    assert not {"enableExactSolving", "isExact", "allowNegSlackExact", "branchLPExact", "addRowExact"} & set(dir(Model))
+    with pytest.warns(DeprecationWarning):
+        Model().isExact()
+    with pytest.raises(ValueError):
+        Model().enableExactSolving(True)
     try:
         m = ExactModel()
     except ValueError:
