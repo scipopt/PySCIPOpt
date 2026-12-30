@@ -135,6 +135,13 @@ def test_addMatrixVar_vtype_names(vtype):
     assert matrix_var.vtype() == var.vtype()
 
 
+def test_addMatrixVar_rejects_misspelled_vtype():
+    m = Model()
+
+    with pytest.raises(Warning, match="unrecognized variable type"):
+        m.addMatrixVar((1,), vtype="Binar")
+
+
 def index_from_name(name: str) -> list:
     name = name[2:]
     return list(map(int, name.split("_")))
