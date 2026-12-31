@@ -814,3 +814,45 @@ def test_evaluate():
 
     assert type(m.getVal(x)) is np.ndarray
     assert m.getVal(x).sum() == 1
+
+
+def test_matrix_constraint_methods():
+    m = Model()
+    x = m.addMatrixVar((2, 3), vtype="B")
+    enforce = np.array([[True, False, True], [False, True, True]])
+    conss = m.addMatrixCons(
+        x <= 1, separate=False, check=enforce, dynamic=enforce, removable=True
+    )
+
+    expected = {
+        "isInitial": True,
+        "isSeparated": False,
+        "isEnforced": True,
+        "isChecked": enforce,
+        "isPropagated": True,
+        "isLocal": False,
+        "isModifiable": False,
+        "isDynamic": enforce,
+        "isRemovable": True,
+        "isStickingAtNode": False,
+        "isActive": False,
+        "isLinear": True,
+        "isNonlinear": False,
+        "getConshdlrName": "linear",
+    }
+    for method, value in expected.items():
+        result = getattr(conss, method)()
+        assert result.shape == (2, 3)
+        assert np.all(result == value), method
+        # same as for each constraint on its own
+        assert result[0, 1] == getattr(conss[0, 1], method)()
+
+
+def test_matrix_constraint_methods_mixed_types():
+    m = Model()
+    x = m.addMatrixVar(2)
+    exprs = np.array([x[0], x[1] ** 2], dtype=object).view(MatrixExpr)
+    conss = m.addMatrixCons(exprs <= 1)
+    assert conss.isLinear().tolist() == [True, False]
+    assert conss.isNonlinear().tolist() == [False, True]
+    assert conss.getConshdlrName().tolist() == ["linear", "nonlinear"]

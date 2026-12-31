@@ -1918,7 +1918,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         initial = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             initial[idx] = self[idx].isInitial()
         return initial
 
@@ -1932,7 +1932,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         separated = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             separated[idx] = self[idx].isSeparated()
         return separated
 
@@ -1946,7 +1946,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         enforced = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             enforced[idx] = self[idx].isEnforced()
         return enforced
 
@@ -1960,8 +1960,8 @@ class MatrixConstraint(np.ndarray):
 
         """
         checked = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
-            checked[idx] = self[idx].isCheced()
+        for idx in np.ndindex(self.shape):
+            checked[idx] = self[idx].isChecked()
         return checked
 
     def isPropagated(self):
@@ -1974,7 +1974,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         propagated = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             propagated[idx] = self[idx].isPropagated()
         return propagated
 
@@ -1988,7 +1988,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         local = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             local[idx] = self[idx].isLocal()
         return local
 
@@ -2002,7 +2002,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         modifiable = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             modifiable[idx] = self[idx].isModifiable()
         return modifiable
 
@@ -2016,7 +2016,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         dynamic = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             dynamic[idx] = self[idx].isDynamic()
         return dynamic
 
@@ -2030,7 +2030,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         removable = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             removable[idx] = self[idx].isRemovable()
         return removable
 
@@ -2044,7 +2044,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         stickingatnode = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             stickingatnode[idx] = self[idx].isStickingAtNode()
         return stickingatnode
 
@@ -2058,7 +2058,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         active = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             active[idx] = self[idx].isActive()
         return active
 
@@ -2072,7 +2072,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         islinear = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             islinear[idx] = self[idx].isLinear()
         return islinear
 
@@ -2086,7 +2086,7 @@ class MatrixConstraint(np.ndarray):
 
         """
         isnonlinear = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        for idx in np.ndindex(self.shape):
             isnonlinear[idx] = self[idx].isNonlinear()
         return isnonlinear
 
@@ -2099,8 +2099,8 @@ class MatrixConstraint(np.ndarray):
         np.ndarray
 
         """
-        name = np.empty(self.shape, dtype=bool)
-        for idx in np.ndindex(self):
+        name = np.empty(self.shape, dtype=object)
+        for idx in np.ndindex(self.shape):
             name[idx] = self[idx].getConshdlrName()
         return name
 
