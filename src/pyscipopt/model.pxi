@@ -6255,14 +6255,14 @@ cdef class Model(BaseModel):
             col_features = [[0 for i in range(n_col_features)] for j in range(ncols)]
         else:
             assert len(prev_col_features) > 0, "Previous column features is empty"
-            col_features = prev_col_features
+            col_features = [list(features) for features in prev_col_features]
             if len(prev_col_features) != ncols:
                 if not suppress_warnings:
                     raise Warning(f"The number of columns has changed. Previous column data being ignored")
                 else:
                     col_features = [[0 for i in range(n_col_features)] for j in range(ncols)]
                     prev_col_features = None
-            if len(prev_col_features[0]) != n_col_features:
+            elif len(prev_col_features[0]) != n_col_features:
                 raise Warning(f"Dimension mismatch in provided previous features and new features:"
                               f"{len(prev_col_features[0])} != {n_col_features}")
 
@@ -6299,23 +6299,17 @@ cdef class Model(BaseModel):
             # Collect the dynamic features
             if not static_only:
                 # Lower bound
-                if not SCIPisInfinity(scip, abs(lb)):
-                    col_features[col_i][col_feature_map["has_lb"]] = 1
+                col_features[col_i][col_feature_map["has_lb"]] = int(not SCIPisInfinity(scip, abs(lb)))
 
                 # Upper bound
-                if not SCIPisInfinity(scip, abs(ub)):
-                    col_features[col_i][col_feature_map["has_ub"]] = 1
+                col_features[col_i][col_feature_map["has_ub"]] = int(not SCIPisInfinity(scip, abs(ub)))
 
                 # Basis status
                 basis_status = SCIPcolGetBasisStatus(cols[i])
-                if basis_status == SCIP_BASESTAT_LOWER:
-                    col_features[col_i][col_feature_map["basis_lower"]] = 1
-                elif basis_status == SCIP_BASESTAT_BASIC:
-                    col_features[col_i][col_feature_map["basis_basic"]] = 1
-                elif basis_status == SCIP_BASESTAT_UPPER:
-                    col_features[col_i][col_feature_map["basis_upper"]] = 1
-                elif basis_status == SCIP_BASESTAT_ZERO:
-                    col_features[col_i][col_feature_map["basis_zero"]] = 1
+                col_features[col_i][col_feature_map["basis_lower"]] = int(basis_status == SCIP_BASESTAT_LOWER)
+                col_features[col_i][col_feature_map["basis_basic"]] = int(basis_status == SCIP_BASESTAT_BASIC)
+                col_features[col_i][col_feature_map["basis_upper"]] = int(basis_status == SCIP_BASESTAT_UPPER)
+                col_features[col_i][col_feature_map["basis_zero"]] = int(basis_status == SCIP_BASESTAT_ZERO)
 
                 # Reduced cost
                 col_features[col_i][col_feature_map["red_cost"]] = SCIPgetColRedcost(scip, cols[i])
@@ -6354,14 +6348,14 @@ cdef class Model(BaseModel):
             row_features = [[0 for i in range(n_row_features)] for j in range(nrows)]
         else:
             assert len(prev_row_features) > 0, "Previous row features is empty"
-            row_features = prev_row_features
+            row_features = [list(features) for features in prev_row_features]
             if len(prev_row_features) != nrows:
                 if not suppress_warnings:
                     raise Warning(f"The number of rows has changed. Previous row data being ignored")
                 else:
                     row_features = [[0 for i in range(n_row_features)] for j in range(nrows)]
                     prev_row_features = None
-            if len(prev_row_features[0]) != n_row_features:
+            elif len(prev_row_features[0]) != n_row_features:
                 raise Warning(f"Dimension mismatch in provided previous features and new features:"
                               f"{len(prev_row_features[0])} != {n_row_features}")
 
@@ -6377,11 +6371,11 @@ cdef class Model(BaseModel):
             rhs = SCIProwGetRhs(rows[i])
             cst = SCIProwGetConstant(rows[i])
             activity = SCIPgetRowLPActivity(scip, rows[i])
+            nnzrs += SCIProwGetNLPNonz(rows[i])
 
             if prev_row_features is None:
                 # number of coefficients
                 row_features[i][row_feature_map["n_non_zeros"]] = SCIProwGetNLPNonz(rows[i])
-                nnzrs += row_features[i][row_feature_map["n_non_zeros"]]
 
                 # left-hand-side
                 if not SCIPisInfinity(scip, abs(lhs)):
@@ -6407,14 +6401,10 @@ cdef class Model(BaseModel):
 
                 # Basis status
                 basis_status = SCIProwGetBasisStatus(rows[i])
-                if basis_status == SCIP_BASESTAT_LOWER:
-                    row_features[i][row_feature_map["basis_lower"]] = 1
-                elif basis_status == SCIP_BASESTAT_BASIC:
-                    row_features[i][row_feature_map["basis_basic"]] = 1
-                elif basis_status == SCIP_BASESTAT_UPPER:
-                    row_features[i][row_feature_map["basis_upper"]] = 1
-                elif basis_status == SCIP_BASESTAT_ZERO:
-                    row_features[i][row_feature_map["basis_zero"]] = 1
+                row_features[i][row_feature_map["basis_lower"]] = int(basis_status == SCIP_BASESTAT_LOWER)
+                row_features[i][row_feature_map["basis_basic"]] = int(basis_status == SCIP_BASESTAT_BASIC)
+                row_features[i][row_feature_map["basis_upper"]] = int(basis_status == SCIP_BASESTAT_UPPER)
+                row_features[i][row_feature_map["basis_zero"]] = int(basis_status == SCIP_BASESTAT_ZERO)
 
                 # Age
                 row_features[i][row_feature_map["age"]] = SCIProwGetAge(rows[i])
@@ -6429,6 +6419,16 @@ cdef class Model(BaseModel):
 
         n_edge_features = 3
         edge_feature_map = {"col_idx": 0, "row_idx": 1, "coef": 2}
+        if prev_edge_features is not None:
+            assert len(prev_edge_features) > 0, "Previous edge features is empty"
+            edge_features = prev_edge_features
+            if len(prev_edge_features) != nnzrs:
+                if not suppress_warnings:
+                    raise Warning(f"The number of coefficients in the LP has changed. Previous edge data being ignored")
+                prev_edge_features = None
+            elif len(prev_edge_features[0]) != 3:
+                raise Warning(f"Dimension mismatch in provided previous features and new features:"
+                              f"{len(prev_edge_features[0])} != 3")
         if prev_edge_features is None:
             edge_features = [[0 for i in range(n_edge_features)] for j in range(nnzrs)]
             j = 0
@@ -6436,23 +6436,11 @@ cdef class Model(BaseModel):
                 # coefficient indexes and values
                 row_cols = SCIProwGetCols(rows[i])
                 row_vals = SCIProwGetVals(rows[i])
-                for k in range(row_features[i][row_feature_map["n_non_zeros"]]):
+                for k in range(SCIProwGetNLPNonz(rows[i])):
                     edge_features[j][edge_feature_map["col_idx"]] = SCIPcolGetLPPos(row_cols[k])
                     edge_features[j][edge_feature_map["row_idx"]] = i
                     edge_features[j][edge_feature_map["coef"]] = row_vals[k]
                     j += 1
-        else:
-            assert len(prev_edge_features) > 0, "Previous edge features is empty"
-            edge_features = prev_edge_features
-            if len(prev_edge_features) != nnzrs:
-                if not suppress_warnings:
-                    raise Warning(f"The number of coefficients in the LP has changed. Previous edge data being ignored")
-                else:
-                    edge_features = [[0 for i in range(3)] for j in range(nnzrs)]
-                    prev_edge_features = None
-            if len(prev_edge_features[0]) != 3:
-                raise Warning(f"Dimension mismatch in provided previous features and new features:"
-                              f"{len(prev_edge_features[0])} != 3")
 
         return (col_features, edge_features, row_features,
                 {"col": col_feature_map, "edge": edge_feature_map, "row": row_feature_map})
