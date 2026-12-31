@@ -1,5 +1,8 @@
 ##@file lp.pxi
 #@brief Base class of the LP Plugin
+cdef object _encode_filename(filename):
+    return filename if isinstance(filename, bytearray) else os.fsencode(filename)
+
 cdef class LP:
     cdef SCIP_LPI* lpi
     cdef readonly str name
@@ -32,7 +35,7 @@ cdef class LP:
         Keyword arguments:
         filename -- the name of the file to be used
         """
-        PY_SCIP_CALL(SCIPlpiWriteLP(self.lpi, filename))
+        PY_SCIP_CALL(SCIPlpiWriteLP(self.lpi, _encode_filename(filename)))
 
     def readLP(self, filename):
         """Reads LP from a file.
@@ -40,7 +43,7 @@ cdef class LP:
         Keyword arguments:
         filename -- the name of the file to be used
         """
-        PY_SCIP_CALL(SCIPlpiReadLP(self.lpi, filename))
+        PY_SCIP_CALL(SCIPlpiReadLP(self.lpi, _encode_filename(filename)))
 
     def infinity(self):
         """Returns infinity value of the LP.
@@ -70,7 +73,7 @@ cdef class LP:
         cdef int* c_inds = <int*>malloc(nnonz * sizeof(int))
         cdef SCIP_Real c_obj = obj
         cdef SCIP_Real c_lb = lb
-        cdef SCIP_Real c_ub = ub if ub != None else self.infinity()
+        cdef SCIP_Real c_ub = ub if ub is not None else self.infinity()
         cdef int c_beg = 0
         cdef int i
 
@@ -110,9 +113,9 @@ cdef class LP:
 
             tmp = 0
             for i,entries in enumerate(entrieslist):
-                c_objs[i] = objs[i] if objs != None else 0.0
-                c_lbs[i] = lbs[i] if lbs != None else 0.0
-                c_ubs[i] = ubs[i] if ubs != None else self.infinity()
+                c_objs[i] = objs[i] if objs is not None else 0.0
+                c_lbs[i] = lbs[i] if lbs is not None else 0.0
+                c_ubs[i] = ubs[i] if ubs is not None else self.infinity()
                 c_beg[i] = tmp
 
                 for entry in entries:
@@ -127,9 +130,9 @@ cdef class LP:
             free(c_coefs)
         else:
             for i in range(len(entrieslist)):
-                c_objs[i] = objs[i] if objs != None else 0.0
-                c_lbs[i] = lbs[i] if lbs != None else 0.0
-                c_ubs[i] = ubs[i] if ubs != None else self.infinity()
+                c_objs[i] = objs[i] if objs is not None else 0.0
+                c_lbs[i] = lbs[i] if lbs is not None else 0.0
+                c_ubs[i] = ubs[i] if ubs is not None else self.infinity()
 
             PY_SCIP_CALL(SCIPlpiAddCols(self.lpi, ncols, c_objs, c_lbs, c_ubs, NULL, 0, NULL, NULL, NULL))
 
@@ -159,7 +162,7 @@ cdef class LP:
         cdef SCIP_Real* c_coefs  = <SCIP_Real*> malloc(nnonz * sizeof(SCIP_Real))
         cdef int* c_inds = <int*>malloc(nnonz * sizeof(int))
         cdef SCIP_Real c_lhs = lhs
-        cdef SCIP_Real c_rhs = rhs if rhs != None else self.infinity()
+        cdef SCIP_Real c_rhs = rhs if rhs is not None else self.infinity()
         cdef int c_beg = 0
         cdef int i
 
@@ -192,8 +195,8 @@ cdef class LP:
         cdef int i
 
         for i,entries in enumerate(entrieslist):
-            c_lhss[i] = lhss[i] if lhss != None else 0.0
-            c_rhss[i] = rhss[i] if rhss != None else self.infinity()
+            c_lhss[i] = lhss[i] if lhss is not None else 0.0
+            c_rhss[i] = rhss[i] if rhss is not None else self.infinity()
             c_beg[i]  = tmp
 
             for entry in entries:
@@ -227,7 +230,7 @@ cdef class LP:
         """
         cdef int i
 
-        lastcol = lastcol if lastcol != None else self.ncols() - 1
+        lastcol = lastcol if lastcol is not None else self.ncols() - 1
 
         if firstcol > lastcol:
             return None
@@ -258,7 +261,7 @@ cdef class LP:
         """
         cdef int i
 
-        lastrow = lastrow if lastrow != None else self.nrows() - 1
+        lastrow = lastrow if lastrow is not None else self.nrows() - 1
 
         if firstrow > lastrow:
             return None
