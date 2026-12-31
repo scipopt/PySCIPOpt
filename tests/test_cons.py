@@ -1,6 +1,7 @@
 from pyscipopt import Eventhdlr, Model, quicksum, SCIP_EVENTTYPE, SCIP_PARAMSETTING
 from pyscipopt.scip import Row
 import random
+import numpy as np
 import pytest
 
 
@@ -612,3 +613,62 @@ def test_getRowLinear_for_nonlinear_constraints():
         m.getRowLinear(con_1)
     with pytest.raises(Warning):
         m.getRowLinear(con_2)
+
+
+@pytest.mark.parametrize("weights, capacity", [([2, 2.9], 4), ([2, 2], 4.5)])
+def test_knapsack_fractional_values(weights, capacity):
+    m = Model()
+    x = [m.addVar(vtype="B") for _ in range(2)]
+    with pytest.raises(ValueError):
+        m.addConsKnapsack(x, weights, capacity)
+    assert m.getNConss() == 0
+
+
+def test_knapsack_change_fractional_values():
+    m = Model()
+    x = [m.addVar(vtype="B") for _ in range(3)]
+    c = m.addConsKnapsack(x[:2], [2, 2], 4)
+    with pytest.raises(ValueError):
+        m.addCoefKnapsack(c, x[2], 1.5)
+    with pytest.raises(ValueError):
+        m.addConsCoeff(c, x[2], 1.5)
+    with pytest.raises(ValueError):
+        m.chgCapacityKnapsack(c, 3.5)
+    assert m.getWeightsKnapsack(c) == {"x1": 2, "x2": 2}
+    assert m.getCapacityKnapsack(c) == 4
+
+
+def test_knapsack_integral_floats():
+    m = Model()
+    x = [m.addVar(vtype="B") for _ in range(3)]
+    # 0.29 * 100 is 28.999999999999996
+    c = m.addConsKnapsack(x[:2], [np.float64(2), 0.29 * 100], np.int64(40))
+    m.addCoefKnapsack(c, x[2], 2.0**62)
+    assert m.getWeightsKnapsack(c) == {"x1": 2, "x2": 29, "x3": 2**62}
+    m.chgCapacityKnapsack(c, 30.0)
+    assert m.getCapacityKnapsack(c) == 30
+    m.chgCapacityKnapsack(c, 2**62 + 1)
+    assert m.getCapacityKnapsack(c) == 2**62 + 1
+
+
+def test_knapsack_without_limit():
+    m = Model()
+    m.hideOutput()
+    x = [m.addVar(vtype="B", obj=-1) for _ in range(3)]
+    c = m.addConsKnapsack(x, [2, 2, 2], 4)
+    m.chgCapacityKnapsack(c, None)
+    m.optimize()
+    assert m.getStatus() == "optimal"
+    assert m.isEQ(m.getObjVal(), -3)
+
+
+@pytest.mark.parametrize(
+    "durations, demands, capacity",
+    [([2.5, 2], [1, 1], 1), ([2, 2], [1, 1.5], 1), ([2, 2], [1, 1], 1.5)],
+)
+def test_cumulative_fractional_values(durations, demands, capacity):
+    m = Model()
+    x = [m.addVar(vtype="I", ub=10) for _ in range(2)]
+    with pytest.raises(ValueError):
+        m.addConsCumulative(x, durations, demands, capacity)
+    m.addConsCumulative(x, [2.0, 2], [1.0, 1], 1.0)

@@ -6,6 +6,8 @@
 - Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
 - Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions
 - Fixed segfault when a model with a constraint handler is solved repeatedly
+- Fixed knapsack and cumulative constraints silently truncating fractional weights, durations, demands and capacities, they now raise a `ValueError`
+- Fixed `chgCapacityKnapsack(cons, None)` making the constraint infeasible instead of removing the limit
 - Fixed `addPyCons()` not releasing the constraint, which leaked it together with its `data`
 - Fixed the recipe `set_nonlinear_objective()` keeping the coefficients and offset of the previous objective
 - Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
