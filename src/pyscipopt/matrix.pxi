@@ -198,6 +198,9 @@ def _core_sum(
     cnp.ndarray a,
     axis: Optional[Union[int, Tuple[int, ...]]] = None,
     keepdims: bool = False,
+    initial=None,
+    where=True,
+    out: Optional[Tuple[np.ndarray]] = None,
     **kwargs,
 ) -> Union[Expr, np.ndarray]:
     """
@@ -220,6 +223,16 @@ def _core_sum(
         dimensions with size one. With this option, the result will broadcast
         correctly against the input array.
 
+    initial : number or Expr, optional
+        Starting value for the sum.
+
+    where : array_like of bool, optional
+        Elements to include in the sum. It must be broadcastable to the shape of `a`.
+
+    out : tuple of np.ndarray, optional
+        Array in which the result is stored, as passed by `__array_ufunc__`. It must
+        have the shape of the result.
+
     **kwargs : ignored
         Additional keyword arguments are ignored. They exist for compatibility
         with `numpy.ndarray.sum`.
@@ -234,6 +247,33 @@ def _core_sum(
     axis_tuple: Tuple[int, ...] = normalize_axis_tuple(
         range(a.ndim) if axis is None else axis, a.ndim
     )
+    if where is not True:
+        mask = np.broadcast_to(np.asarray(where, dtype=bool), (<object>a).shape)
+        a = np.where(mask, a, 0)
+
+    res = _core_sum_axes(a, axis_tuple, keepdims)
+    if initial is not None:
+        initial = _ensure_array(initial)
+        if initial.ndim != 0:
+            raise ValueError("`initial` must be a scalar or a single expression")
+        # `ndarray + Expr` is not supported, but `ndarray + 0-d array of Expr` is
+        res = res + (initial if isinstance(res, np.ndarray) else initial.item())
+    if out is not None:
+        if out[0].shape != np.shape(res):
+            raise ValueError(
+                f"`out` has shape {out[0].shape}, but the result has shape {np.shape(res)}"
+            )
+        out[0][...] = res
+        return out[0]
+    return res
+
+
+def _core_sum_axes(
+    cnp.ndarray a,
+    axis_tuple: Tuple[int, ...],
+    keepdims: bool,
+) -> Union[Expr, np.ndarray]:
+    """Sum `a` over the normalized axes `axis_tuple`, see `_core_sum`."""
     if len(axis_tuple) == a.ndim:
         res = quicksum(a.flat)
         return (

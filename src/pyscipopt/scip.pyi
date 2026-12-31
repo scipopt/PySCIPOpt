@@ -21,6 +21,7 @@ _SCIP_BOUNDTYPE_TO_STRING: dict
 _core_dot: Incomplete
 _core_dot_2d: Incomplete
 _core_sum: Incomplete
+_core_sum_axes: Incomplete
 buildGenExprObj: Incomplete
 quickprod: Incomplete
 quicksum: Incomplete
