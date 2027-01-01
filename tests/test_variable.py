@@ -123,6 +123,7 @@ def test_chgReoptObjective_with_variable(model):
     m.optimize()
     assert m.getVal(x) == pytest.approx(10.0)
 
+
 class _VariableOnlyOperand:
     """Right operand that accepts Variable but rejects its Expr view.
 
@@ -173,3 +174,43 @@ def test_reflected_truediv_dispatch_keeps_variable(model):
     assert result == ("rtruediv", x)
     assert result[1] is x
 
+
+def test_pow_with_modulo(model):
+    _, x, _ = model
+    # Python's ternary pow() ignores the modulus for expressions, as before.
+    for target in (x, x + 1, sqrt(x)):
+        assert type(pow(target, 2, 3)) is type(pow(target, 2))
+        assert type(pow(target, 3, 5)) is type(pow(target, 3))
+    assert type(pow(2, x, 3)).__name__ == "ExpExpr"
+    assert type(pow(2, x + 1, 3)).__name__ == "ExpExpr"
+    assert type(pow(2, sqrt(x), 3)).__name__ == "ExpExpr"
+
+
+def test_pow_dispatch(model):
+    _, x, _ = model
+    assert isinstance(x**2, Expr)
+    assert isinstance(x**0.5, GenExpr)
+    assert isinstance(sqrt(x) ** 2, GenExpr)
+    with pytest.raises(NotImplementedError):
+        sqrt(x) ** (x + 1)
+    with pytest.raises(TypeError):
+        "2" ** x
+    with pytest.raises(ValueError):
+        (-2) ** x
+
+
+def test_rtruediv_rejects_incompatible(model):
+    _, x, _ = model
+    for target in (x, x + 1, sqrt(x)):
+        with pytest.raises(TypeError):
+            "y" / target
+
+
+def test_iadd_rebinds_variable_without_mutating_it(model):
+    _, x, y = model
+    alias = x
+    alias += y
+    assert isinstance(alias, Expr)
+    # Removing Variable.__iadd__ keeps += a rebinding operation: x unchanged.
+    assert x[x] == 1.0
+    assert x[y] == 0.0

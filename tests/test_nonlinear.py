@@ -2,6 +2,7 @@ import pytest
 import random
 
 from pyscipopt import Model, quicksum, sqrt, exp, log, sin
+from pyscipopt.scip import Constant
 
 # test string with polynomial formulation (uses only Expr)
 def test_string_poly():
@@ -373,6 +374,25 @@ def test_addExprNonlinear_constant_and_linear(get_expr, coef, expected):
 
     assert m.getStatus() == "optimal"
     assert m.isFeasEQ(m.getVal(x), expected)
+
+
+@pytest.mark.parametrize("expr, coef", [(1, 2), (2.5, -1)])
+def test_addExprNonlinear_constant_expr_and_numeric_coef(expr, coef):
+    # Numeric constants are accepted both as expression and as coefficient,
+    # and must behave like the equivalent constant expression.
+    def solve(value):
+        m = Model()
+        m.hideOutput()
+        x = m.addVar("x", lb=0, ub=10)
+        m.setObjective(x, "maximize")
+        c = m.addCons(x**2 <= 4)
+        m.addExprNonlinear(c, value, coef)
+        m.optimize()
+        assert m.getStatus() == "optimal"
+        return m.getVal(x)
+
+    assert solve(expr) == pytest.approx(solve(Constant(expr)))
+
 
 def test_nonlinear_lhs_rhs():
     from helpers.utils import random_nlp_1
