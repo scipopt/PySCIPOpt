@@ -2104,8 +2104,10 @@ cdef extern from "scip/cons_indicator.h":
                                      SCIP_VAR* var,
                                      SCIP_Real val)
 
+    SCIP_VAR* SCIPgetBinaryVarIndicator(SCIP_CONS* cons)
     SCIP_VAR* SCIPgetSlackVarIndicator(SCIP_CONS* cons)
     SCIP_CONS* SCIPgetLinearConsIndicator(SCIP_CONS* cons)
+    SCIP_RETCODE SCIPmakeIndicatorFeasible(SCIP* scip, SCIP_CONS* cons, SCIP_SOL* sol, SCIP_Bool* changed)
 
 cdef extern from "scip/misc.h":
     SCIP_RETCODE SCIPhashmapCreate(SCIP_HASHMAP** hashmap, BMS_BLKMEM* blkmem, int mapsize)
