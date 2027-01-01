@@ -92,6 +92,11 @@ class _StructuredOptimizationTrace:
         self._handler = None
 
     def __enter__(self):
+        previous = None
+        if hasattr(self.model, "data") and self.model.data is not None:
+            if "trace" in self.model.data:
+                previous = self.model.data["trace"]
+
         self._handler = _attach_trace_handler(self.model, self)
 
         if self.path is not None:
@@ -99,6 +104,7 @@ class _StructuredOptimizationTrace:
                 self._fh = open(self.path, "w", encoding="utf-8")
             except BaseException:
                 self._handler.trace = None
+                self.model.data["trace"] = previous
                 raise
 
         if self.write_run_end:

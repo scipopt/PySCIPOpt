@@ -199,9 +199,15 @@ def test_trace_context_with_unopenable_path_does_not_stay_active(tmp_path):
     model = _model()
     bad_path = tmp_path / "missing_dir" / "trace.jsonl"
 
+    with structured_optimization_trace(model):
+        pass
+    previous = model.data["trace"]
+
     with pytest.raises(FileNotFoundError):
         with structured_optimization_trace(model, path=str(bad_path)):
             pass
+
+    assert model.data["trace"] == previous
 
     with structured_optimization_trace(model):
         pass
