@@ -1,3 +1,7 @@
+import copy
+
+import pytest
+
 from pyscipopt import Model, Branchrule, SCIP_RESULT, quicksum, SCIP_PARAMSETTING
 
 """
@@ -114,3 +118,52 @@ def test_bipartite_graph_static_use_prev():
                            priority=10000000, maxdepth=-1, maxbounddist=1)
 
     scip.optimize()
+
+
+class ComparingBranchRule(Branchrule):
+    """Passes the previous features and compares the result with newly created features."""
+
+    def __init__(self, static, suppress_warnings):
+        self.kwargs = dict(static_only=static, suppress_warnings=suppress_warnings)
+        self.previous = None
+        self.n_compared = 0
+        self.errors = []
+
+    def branchexeclp(self, allowaddcons):
+        features = self.model.getBipartiteGraphRepresentation(**self.kwargs)[:3]
+        if self.previous is not None:
+            before = copy.deepcopy(self.previous)
+            try:
+                result = self.model.getBipartiteGraphRepresentation(*self.previous, **self.kwargs)[:3]
+                if result != features:
+                    self.errors.append("the features differ")
+                if self.previous != before:
+                    self.errors.append("the previous features were changed")
+            except Exception as e:
+                self.errors.append(repr(e))
+            self.n_compared += 1
+        self.previous = features
+        return {"result": SCIP_RESULT.DIDNOTRUN}
+
+
+@pytest.mark.parametrize("static", [True, False])
+def test_bipartite_graph_same_with_prev(static):
+    scip = create_model()
+    rule = ComparingBranchRule(static, False)
+    scip.includeBranchrule(rule, "comparing rule", "", priority=10000000, maxdepth=-1, maxbounddist=1)
+    scip.optimize()
+    assert rule.n_compared > 10
+    assert rule.errors == []
+
+
+@pytest.mark.parametrize("static", [True, False])
+def test_bipartite_graph_prev_with_other_size(static):
+    scip = create_model()
+    rule = ComparingBranchRule(static, True)
+    # features of an LP with one column and one row, which has to be ignored
+    n_features = (5, 3, 6) if static else (19, 3, 14)
+    rule.previous = tuple([[0] * n] for n in n_features)
+    scip.includeBranchrule(rule, "comparing rule", "", priority=10000000, maxdepth=-1, maxbounddist=1)
+    scip.optimize()
+    assert rule.n_compared > 10
+    assert rule.errors == []

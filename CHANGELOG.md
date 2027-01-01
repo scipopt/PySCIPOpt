@@ -8,6 +8,7 @@
 - Fixed segfault when a model with a constraint handler is solved repeatedly
 - Fixed `addPyCons()` not releasing the constraint, which leaked it together with its `data`
 - Fixed the recipe `set_nonlinear_objective()` keeping the coefficients and offset of the previous objective
+- Fixed `getBipartiteGraphRepresentation()` failing or returning outdated values when the previous features are passed
 - Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
 - Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
 ### Changed
