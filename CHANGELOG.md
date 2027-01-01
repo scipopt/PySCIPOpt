@@ -11,6 +11,7 @@
 - Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
 - Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
 - Fixed `addMatrixCons()` ignoring the argument `enforce`
+- Fixed `structured_optimization_trace()` truncating the output file and leaking its handle when the context is rejected because a trace is already active
 ### Changed
 - `consdelete` is now also called for the original constraint, when the problem is freed
 ### Removed
