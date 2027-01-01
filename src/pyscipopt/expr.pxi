@@ -169,16 +169,14 @@ cdef class Term:
     def __repr__(self) -> str:
         return 'Term(%s)' % ', '.join([str(v) for v in self.vartuple])
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double res = 1.0
-        cdef SCIP* scip_ptr = sol.scip
-        cdef SCIP_SOL* sol_ptr = sol.sol
         cdef Py_ssize_t i, n = PyTuple_GET_SIZE(self.vartuple)
         cdef Variable var
 
         for i in range(n):
             var = <Variable>PyTuple_GET_ITEM(self.vartuple, i)
-            res *= SCIPgetSolVal(scip_ptr, sol_ptr, var.scip_var)
+            res *= var._evaluate(sol)
             if res == 0:  # early stop
                 return 0.0
         return res
@@ -328,7 +326,7 @@ cdef class ExprLike:
     def cos(self, /) -> CosExpr:
         return CosExpr(Operator.cos, buildGenExprObj(self))
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         raise NotImplementedError(
             f"{self.__class__.__name__!s} need to implement _evaluate() method"
         )
@@ -463,7 +461,7 @@ cdef class Expr(ExprLike):
         else:
             return max(len(v) for v in self.terms)
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double res = 0
         cdef Py_ssize_t pos = <Py_ssize_t>0
         cdef PyObject* key_ptr
@@ -819,7 +817,7 @@ cdef class SumExpr(GenExpr):
         free(children_expr)
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double res = self.constant
         cdef int i = 0, n = len(self.children)
         cdef list children = self.children
@@ -874,7 +872,7 @@ cdef class ProdExpr(GenExpr):
         free(children_expr)
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double res = self.constant
         cdef list children = self.children
         cdef int i = 0, n = len(children)
@@ -908,7 +906,7 @@ cdef class VarExpr(GenExpr):
         PY_SCIP_CALL(SCIPcreateExprVar(scip, &expr, var.scip_var, NULL, NULL))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         return (<Expr>self.children[0])._evaluate(sol)
 
 
@@ -932,7 +930,7 @@ cdef class PowExpr(GenExpr):
         PY_SCIP_CALL(SCIPreleaseExpr(scip, &child))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double base = (<GenExpr>self.children[0])._evaluate(sol)
         if base == 0.0 and self.expo < 0:
             raise ZeroDivisionError("0.0 cannot be raised to a negative power")
@@ -974,7 +972,7 @@ cdef class AbsExpr(UnaryExpr):
         PY_SCIP_CALL(SCIPreleaseExpr(scip, &child))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         return c_fabs((<GenExpr>self.children[0])._evaluate(sol))
 
 
@@ -990,7 +988,7 @@ cdef class ExpExpr(UnaryExpr):
         PY_SCIP_CALL(SCIPreleaseExpr(scip, &child))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         return c_exp((<GenExpr>self.children[0])._evaluate(sol))
 
 
@@ -1006,7 +1004,7 @@ cdef class LogExpr(UnaryExpr):
         PY_SCIP_CALL(SCIPreleaseExpr(scip, &child))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double val = (<GenExpr>self.children[0])._evaluate(sol)
         if val <= 0.0:
             raise ValueError("math domain error")
@@ -1025,7 +1023,7 @@ cdef class SqrtExpr(UnaryExpr):
         PY_SCIP_CALL(SCIPreleaseExpr(scip, &child))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double val = (<GenExpr>self.children[0])._evaluate(sol)
         if val < 0.0:
             raise ValueError("math domain error")
@@ -1044,7 +1042,7 @@ cdef class SinExpr(UnaryExpr):
         PY_SCIP_CALL(SCIPreleaseExpr(scip, &child))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double val = (<GenExpr>self.children[0])._evaluate(sol)
         if c_fabs(val) == INFINITY:
             raise ValueError("math domain error")
@@ -1063,7 +1061,7 @@ cdef class CosExpr(UnaryExpr):
         PY_SCIP_CALL(SCIPreleaseExpr(scip, &child))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         cdef double val = (<GenExpr>self.children[0])._evaluate(sol)
         if c_fabs(val) == INFINITY:
             raise ValueError("math domain error")
@@ -1089,7 +1087,7 @@ cdef class Constant(GenExpr):
         PY_SCIP_CALL(SCIPcreateExprValue(scip, &expr, <SCIP_Real>self.number, NULL, NULL))
         return expr
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cdef double _evaluate(self, Solution sol) except *:
         return self.number
 
     cdef Constant copy(self, bint copy=True):

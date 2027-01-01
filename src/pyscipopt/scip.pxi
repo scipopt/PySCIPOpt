@@ -576,7 +576,9 @@ cdef class Solution:
             )
 
         self._checkStage("SCIPgetSolVal")
-        return expr._evaluate(self)
+        if isinstance(expr, MatrixExpr):
+            return expr._evaluate(self)
+        return (<ExprLike>expr)._evaluate(self)
 
     def __setitem__(self, Variable var, value):
         PY_SCIP_CALL(SCIPsetSolVal(self.scip, self.sol, var.scip_var, value))
@@ -1034,6 +1036,10 @@ cdef class Variable(Expr):
 
     def __repr__(self):
         return self.name
+
+    cdef double _evaluate(self, Solution sol) except *:
+        # adding 0.0 turns -0.0 into 0.0
+        return SCIPgetSolVal(sol.scip, sol.sol, self.scip_var) + 0.0
 
     def vtype(self):
         """

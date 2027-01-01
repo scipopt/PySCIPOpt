@@ -2213,7 +2213,7 @@ cdef extern from "tpi/tpi.h":
 
 cdef class ExprLike:
 
-    cpdef double _evaluate(self, Solution sol)
+    cdef double _evaluate(self, Solution sol) except *
     cdef ExprLike copy(self, bint copy=*)
 
 cdef class Expr(ExprLike):
