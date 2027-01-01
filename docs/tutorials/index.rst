@@ -17,6 +17,7 @@ more detailed information see `this page <https://www.scipopt.org/doc/html/index
   matrix
   readwrite
   logfile
+  presolver
   branchrule
   cutselector
   separator
