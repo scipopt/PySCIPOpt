@@ -11,6 +11,7 @@
 - Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
 - Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
 - Fixed `addMatrixCons()` ignoring the argument `enforce`
+- Fixed `structured_optimization_trace()` truncating the output file and leaking its handle when the context is rejected because a trace is already active
 ### Changed
 - `consdelete` is now also called for the original constraint, when the problem is freed
 ### Removed
@@ -28,7 +29,6 @@
 - Added `SCIP_BOUNDTYPE` and `SCIP_BOUNDCHGTYPE` enums
 - Added missing SCIP constants: `SCIP_EVENTTYPE.TYPECHANGED`/`IMPLTYPECHANGED`, `SCIP_PROPTIMING.NONE`/`ALWAYS`, `SCIP_PRESOLTIMING.FINAL`/`ALWAYS`/`MAX`, `SCIP_HEURTIMING.NONE`/`AFTERNODE`/`AFTERPLUNGE`, `SCIP_RESULT.DELAYNODE`, `SCIP_ROWORIGINTYPE.CONSHDLR`
 ### Fixed
-- Fixed `structured_optimization_trace()` truncating the output file and leaking its handle when the context is rejected because a trace is already active
 - Fixed `LP()` segfaulting when LPI wasn't successfully created.
 - Fixed `Constant @ MatrixExpr` returning the integer `0` instead of an `Expr` for all-zero rows of the constant matrix, which made e.g. `addMatrixCons(A @ x <= b)` fail
 - Fixed `LP.getSides()` reading out of bounds and returning wrong values for `firstrow > 0`
