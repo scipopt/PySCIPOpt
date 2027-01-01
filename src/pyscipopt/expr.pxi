@@ -1334,12 +1334,12 @@ cdef object _expr_truediv(ExprLike self, object other):
     return buildGenExprObj(self_expr) / other
 
 
-cdef double _pow_exponent(object other) except *:
+cdef inline double _pow_exponent(object other) except *:
     if _is_number(other):
         return <double>other
-    if isinstance(other, Constant):
+    elif isinstance(other, Constant):
         return (<Constant>other).number
-    if _is_genexpr_compatible(other):
+    elif _is_genexpr_compatible(other):
         raise NotImplementedError("exponents must be numbers")
     raise TypeError(f"unsupported type {type(other).__name__!s}")
 
