@@ -3,6 +3,7 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed `translateSubSol()` assigning values to the wrong variables when the copy orders its variables differently, and raising an `AssertionError` for nonlinear models
 - Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
 - Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions
 - Fixed segfault when a model with a constraint handler is solved repeatedly
