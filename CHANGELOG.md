@@ -4,6 +4,7 @@
 ### Added
 ### Fixed
 - Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
+- Fixed all methods of `MatrixConstraint`, e.g. `isLinear()` and `getConshdlrName()`, failing with a `TypeError`
 - Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions
 - Fixed segfault when a model with a constraint handler is solved repeatedly
 - Fixed `addPyCons()` not releasing the constraint, which leaked it together with its `data`
