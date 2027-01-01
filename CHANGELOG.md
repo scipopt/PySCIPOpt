@@ -3,6 +3,7 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed `copyLargeNeighborhoodSearch()` segfaulting or fixing the wrong variables after presolving has removed variables, and segfaulting when given transformed variables
 - Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
 - Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions
 - Fixed segfault when a model with a constraint handler is solved repeatedly

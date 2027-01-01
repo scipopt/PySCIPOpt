@@ -6464,7 +6464,8 @@ cdef class Model(BaseModel):
         Parameters
         ----------
         to_fix : List[Variable]
-            A list of variables to fix in the copy
+            A list of original or transformed variables to fix in the copy. A variable that presolving removed is not part
+            of the copy, so it is fixed by a linear constraint on the variables that represent it.
         fix_vals : List[Real]
             A list of the values to which to fix the variables in the copy (care their order)
 
@@ -6475,30 +6476,42 @@ cdef class Model(BaseModel):
         """
         cdef SCIP* subscip
         cdef SCIP_HASHMAP* varmap
-        cdef SCIP_VAR** orig_vars = SCIPgetVars(self._scip)
+        cdef SCIP_CONS* scip_cons
         cdef SCIP_VAR** vars = <SCIP_VAR**> malloc(len(to_fix) * sizeof(SCIP_VAR*))
-        cdef SCIP_Real* vals = <SCIP_Real*> malloc(len(fix_vals) * sizeof(SCIP_Real))
-        cdef SCIP_Real val
+        cdef SCIP_Real* vals = <SCIP_Real*> malloc(len(to_fix) * sizeof(SCIP_Real))
         cdef SCIP_Bool valid
         cdef SCIP_Bool success
-        cdef int i
-        cdef int j = 0
+        cdef Variable var
+        cdef int nfixed = 0
 
-        name_to_val = {var.name: val for var, val in zip(to_fix, fix_vals)}
-        for i, var in enumerate(self.getVars()):
-            if var.name in name_to_val:
-                vars[j] = orig_vars[i]
-                vals[j] = <SCIP_Real>name_to_val[var.name]
-                j+= 1
+        removed = []
+        for var, val in zip(to_fix, fix_vals):
+            if self.getStage() != SCIP_STAGE_PROBLEM:
+                var = self.getTransformedVar(var)
+            if SCIPvarIsActive(var.scip_var):
+                vars[nfixed] = var.scip_var
+                vals[nfixed] = <SCIP_Real>val
+                nfixed += 1
+            else:
+                removed.append((var, val))
 
         PY_SCIP_CALL(SCIPcreate(&subscip))
         PY_SCIP_CALL( SCIPhashmapCreate(&varmap, SCIPblkmem(subscip), self.getNVars()) )
         PY_SCIP_CALL( SCIPcopyLargeNeighborhoodSearch(self._scip, subscip, varmap, "LNhS_subscip", vars, vals,
-                                                      <int>len(to_fix), False, False, &success, &valid) )
+                                                      nfixed, False, False, &success, &valid) )
         sub_model = BaseModel.create(subscip)
         sub_model._freescip = True
         free(vars)
         free(vals)
+
+        # SCIP copies only active variables, but can express the others in terms of them
+        for var, val in removed:
+            PY_SCIP_CALL( SCIPcopyConsLinear(subscip, &scip_cons, self._scip, str_conversion(f"fix_{var.name}"), 1,
+                                             &var.scip_var, NULL, val, val, varmap, NULL, True, True, True, True, True,
+                                             False, False, False, False, False, True, &valid) )
+            if valid:
+                PY_SCIP_CALL( SCIPaddCons(subscip, scip_cons) )
+                PY_SCIP_CALL( SCIPreleaseCons(subscip, &scip_cons) )
         SCIPhashmapFree(&varmap)
 
         return sub_model
