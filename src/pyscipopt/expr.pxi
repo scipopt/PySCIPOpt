@@ -1325,7 +1325,7 @@ cdef object _expr_mul(Expr self, object other):
             return other * self
         return NotImplemented
 
-    cdef dict res = {}
+    cdef dict other_terms, res = {}
     cdef Py_ssize_t pos1 = <Py_ssize_t>0, pos2 = <Py_ssize_t>0
     cdef PyObject *k1_ptr = NULL
     cdef PyObject *v1_ptr = NULL
@@ -1341,9 +1341,10 @@ cdef object _expr_mul(Expr self, object other):
             res[<Term>k1_ptr] = <double>(<object>v1_ptr) * coef
 
     elif isinstance(other, (Variable, Expr)):
+        other_terms = (<ExprLike>other).as_expr().terms
         while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
             pos2 = <Py_ssize_t>0
-            while PyDict_Next((<ExprLike>other).as_expr().terms, &pos2, &k2_ptr, &v2_ptr):
+            while PyDict_Next(other_terms, &pos2, &k2_ptr, &v2_ptr):
                 child = (<Term>k1_ptr) * (<Term>k2_ptr)
                 coef = (<double>(<object>v1_ptr)) * (<double>(<object>v2_ptr))
                 if (old_v_ptr := PyDict_GetItem(res, child)) != NULL:
