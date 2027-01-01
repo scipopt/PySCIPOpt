@@ -2881,14 +2881,11 @@ cdef class Model(BaseModel):
         assert SCIPgetStage(self._scip) == 1, "addExprNonlinear cannot be called in stage %i." % SCIPgetStage(self._scip)
         assert cons.isNonlinear(), "addExprNonlinear can only be called with nonlinear constraints."
 
-        cdef Constraint temp_cons
-        cdef SCIP_EXPR* scip_expr
-
-        temp_cons = self.addCons(expr <= 0)
-        scip_expr = SCIPgetExprNonlinear(temp_cons.scip_cons)
+        cdef GenExpr gen_expr = buildGenExprObj(expr)
+        cdef SCIP_EXPR* scip_expr = gen_expr.to_scip_expr(self._scip)
 
         PY_SCIP_CALL(SCIPaddExprNonlinear(self._scip, cons.scip_cons, scip_expr, coef))
-        self.delCons(temp_cons)
+        PY_SCIP_CALL(SCIPreleaseExpr(self._scip, &scip_expr))
 
     def addConsCoeff(self, Constraint cons, Variable var, coeff):
         """
@@ -3157,8 +3154,8 @@ cdef class Model(BaseModel):
 
         for idx in np.ndindex(cons.shape):
             matrix_cons[idx] = self.addCons(cons[idx], name=matrix_names[idx], initial=matrix_initial[idx],
-                                            separate=matrix_separate[idx], check=matrix_check[idx],
-                                            propagate=matrix_propagate[idx], local=matrix_local[idx],
+                                            separate=matrix_separate[idx], enforce=matrix_enforce[idx],
+                                            check=matrix_check[idx], propagate=matrix_propagate[idx], local=matrix_local[idx],
                                             modifiable=matrix_modifiable[idx], dynamic=matrix_dynamic[idx],
                                             removable=matrix_removable[idx], stickingatnode=matrix_stickingatnode[idx])
 
@@ -4311,8 +4308,11 @@ cdef class Model(BaseModel):
             constraint to add
 
         """
-        PY_SCIP_CALL(SCIPaddCons(self._scip, cons.scip_cons))
+        cdef SCIP_CONS* scip_cons = cons.scip_cons
+
+        PY_SCIP_CALL(SCIPaddCons(self._scip, scip_cons))
         Py_INCREF(cons)
+        PY_SCIP_CALL(SCIPreleaseCons(self._scip, &scip_cons))
 
     def addVarSOS1(self, Constraint cons, Variable var, weight):
         """
@@ -6972,8 +6972,8 @@ cdef class Model(BaseModel):
         n = str_conversion(name)
         d = str_conversion(desc)
         PY_SCIP_CALL(SCIPincludeBenders(self._scip, n, d,
-                                            priority, cutlp, cutrelax, cutpseudo, shareaux,
-                                            PyBendersCopy, PyBendersFree, PyBendersInit, PyBendersExit, PyBendersInitpre,
+                                            priority, cutlp, cutpseudo, cutrelax, shareaux,
+                                            NULL, PyBendersFree, PyBendersInit, PyBendersExit, PyBendersInitpre,
                                             PyBendersExitpre, PyBendersInitsol, PyBendersExitsol, PyBendersGetvar,
                                             PyBendersCreatesub, PyBendersPresubsolve, PyBendersSolvesubconvex,
                                             PyBendersSolvesub, PyBendersPostsolve, PyBendersFreesub,

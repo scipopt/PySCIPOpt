@@ -271,7 +271,7 @@ cdef class LP:
         lhss = []
         rhss = []
 
-        for i in range(firstrow, lastrow + 1):
+        for i in range(nrows):
             lhss.append(c_lhss[i])
             rhss.append(c_rhss[i])
 

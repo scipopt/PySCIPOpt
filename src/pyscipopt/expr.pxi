@@ -490,6 +490,7 @@ cdef class ExprCons:
     cdef readonly ExprLike expr
     cdef readonly object _lhs
     cdef readonly object _rhs
+    cdef double _constant
 
     def __init__(
         self,
@@ -507,6 +508,7 @@ cdef class ExprCons:
         '''move constant terms in expression to bounds'''
         if isinstance(self.expr, Expr):
             c = self.expr[CONST]
+            self._constant += c
             self.expr -= c
             assert self.expr[CONST] == 0.0
             self.expr.normalize()
@@ -529,14 +531,14 @@ cdef class ExprCons:
                 raise TypeError('ExprCons already has upper bound')
             assert not self._lhs is None
 
-            return ExprCons(self.expr, lhs=self._lhs, rhs=float(other))
+            return ExprCons(self.expr, lhs=self._lhs, rhs=float(other) - self._constant)
         elif op == 5: # >=
             if not self._lhs is None:
                 raise TypeError('ExprCons already has lower bound')
             assert self._lhs is None
             assert not self._rhs is None
 
-            return ExprCons(self.expr, lhs=float(other), rhs=self._rhs)
+            return ExprCons(self.expr, lhs=float(other) - self._constant, rhs=self._rhs)
         else:
             raise NotImplementedError("Ranged ExprCons can only support with '<=' or '>='.")
 
@@ -1302,16 +1304,23 @@ cdef object _expr_richcmp(
     if not _is_genexpr_compatible(other):
         raise TypeError(f"unsupported type {type(other).__name__!s}")
 
+    cdef ExprCons cons
     if op == Py_LE:
         if _is_number(other):
             return ExprCons(self, rhs=<double>other)
-        return ExprCons(self - other, rhs=0.0)
+        cons = ExprCons(self - other, rhs=0.0)
     elif op == Py_GE:
         if _is_number(other):
             return ExprCons(self, lhs=<double>other)
-        return ExprCons(self - other, lhs=0.0)
+        cons = ExprCons(self - other, lhs=0.0)
     elif op == Py_EQ:
         if _is_number(other):
             return ExprCons(self, lhs=<double>other, rhs=<double>other)
         return ExprCons(self - other, lhs=0.0, rhs=0.0)
-    raise NotImplementedError("can only support with '<=', '>=', or '=='")
+    else:
+        raise NotImplementedError("can only support with '<=', '>=', or '=='")
+
+    if isinstance(other, Expr):
+        # the constant of other belongs to its own side
+        cons._constant += other[CONST]
+    return cons

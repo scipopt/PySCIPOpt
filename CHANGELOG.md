@@ -2,6 +2,22 @@
 
 ## Unreleased
 ### Added
+### Fixed
+- Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
+- Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions
+- Fixed segfault when a model with a constraint handler is solved repeatedly
+- Fixed `addPyCons()` not releasing the constraint, which leaked it together with its `data`
+- Fixed the recipe `set_nonlinear_objective()` keeping the coefficients and offset of the previous objective
+- Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
+- Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
+- Fixed `addMatrixCons()` ignoring the argument `enforce`
+### Changed
+- `consdelete` is now also called for the original constraint, when the problem is freed
+### Removed
+
+## 6.4.0 - 2026.12.24
+### Added
+- Support for SCIP 10.1.1
 - Added `ExactModel`, which enables SCIP's exact solving mode on construction, and the new types `ExactVariable`, `ExactSolution`, `ExactEvent` and `ExactBoundChange`. Full support for exact solving should come in the next major release.
 - Added the following methods with tests: `nodesSharePath()`, `nodesGetCommonAncestor()`, `getFocusDepth()`, `getRootNode()`, `wasNodeLastBranchParent()`
 - Added `getCountedSols()` to retrieve the solutions collected by `count()` (#906)
@@ -14,7 +30,12 @@
 ### Fixed
 - Fixed `structured_optimization_trace()` truncating the output file and leaking its handle when the context is rejected because a trace is already active
 - Fixed `LP()` segfaulting when LPI wasn't successfully created.
+- Fixed `Constant @ MatrixExpr` returning the integer `0` instead of an `Expr` for all-zero rows of the constant matrix, which made e.g. `addMatrixCons(A @ x <= b)` fail
+- Fixed `LP.getSides()` reading out of bounds and returning wrong values for `firstrow > 0`
+- Fixed segfault when a model with a custom Benders' decomposition is copied, e.g. by a heuristic
+- Fixed `includeBenders()` swapping `cutpseudo` and `cutrelax`
 - Fixed `getObjective()` omitting the constant objective offset from the returned expression.
+- Fixed ranged constraints shifting only one of their sides by a constant in the expression, e.g. `-20 <= (x - 100 <= 20)`
 - Fixed `MatrixVariable.varMayRound()` rounding direction
 - Fixed `lotsizing_lazy` example: lock the handler's variables in `conslock` so presolve cannot aggregate them away (#1252)
 - Dual and Farkas getters for linear, knapsack, and logicor constraints now return zero when presolving has removed them.
