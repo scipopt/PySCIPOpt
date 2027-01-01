@@ -11,6 +11,8 @@
 - Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
 - Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
 ### Changed
+- Refactored the inheritance hierarchy of `Variable` from `Expr` to the base interface `ExprLike`
+- Refactored the inheritance hierarchy of `MatrixVariable` and `MatrixGenExpr` from `MatrixExpr` to the base interface `MatrixExprLike`
 - `consdelete` is now also called for the original constraint, when the problem is freed
 ### Removed
 
@@ -53,8 +55,6 @@
 - `PowExpr._evaluate` now raises `ValueError("math domain error")` for a negative base with a non-integer exponent and `OverflowError` when the result overflows.
 - Faster construction of polynomial expressions (`Term()` creation, comparison, and multiplication are cheaper).
 - `Term` now accepts a single argument (`Variable` or `None`) instead of multiple arguments
-- Refactored the inheritance hierarchy of `Variable` from `Expr` to the base interface `ExprLike`
-- Refactored the inheritance hierarchy of `MatrixVariable` and `MatrixGenExpr` from `MatrixExpr` to the base interface `MatrixExprLike`
 ### Removed
 - Removed support for Python 3.8
 
