@@ -1030,10 +1030,6 @@ cdef class Variable(ExprLike):
             return ""
         return bytes(SCIPvarGetName(self.scip_var)).decode("utf-8")
 
-    def __iadd__(self, other):
-        # Expr.__iadd__ updates its terms in place, which would change the variable
-        return self + other
-
     cdef Variable copy(self, bint copy=True):
         return self
 
