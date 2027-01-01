@@ -1662,7 +1662,7 @@ cdef extern from "scip/cons_knapsack.h":
 
     SCIP_Real SCIPgetDualsolKnapsack(SCIP* scip, SCIP_CONS* cons)
     SCIP_Real SCIPgetDualfarkasKnapsack(SCIP* scip, SCIP_CONS* cons)
-    SCIP_RETCODE SCIPchgCapacityKnapsack(SCIP* scip, SCIP_CONS* cons, SCIP_Real rhs)
+    SCIP_RETCODE SCIPchgCapacityKnapsack(SCIP* scip, SCIP_CONS* cons, SCIP_Longint capacity)
     SCIP_Longint SCIPgetCapacityKnapsack(SCIP* scip, SCIP_CONS* cons)
     SCIP_VAR** SCIPgetVarsKnapsack(SCIP* scip, SCIP_CONS* cons)
     int SCIPgetNVarsKnapsack(SCIP* scip, SCIP_CONS* cons)

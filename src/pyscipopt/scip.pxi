@@ -12,6 +12,7 @@ import locale
 cimport cython
 from cpython cimport Py_INCREF, Py_DECREF
 from cpython.pycapsule cimport PyCapsule_New, PyCapsule_IsValid, PyCapsule_GetPointer
+from libc.limits cimport LLONG_MAX
 from libc.math cimport INFINITY
 from libc.stdlib cimport malloc, free
 from libc.stdio cimport stdout, stderr, fdopen, fputs, fflush, fclose
@@ -68,6 +69,15 @@ if sys.version_info >= (3, 0):
     str_conversion = lambda x:bytes(x,'utf-8')
 else:
     str_conversion = lambda x:x
+
+cdef object _to_int(value):
+    """Convert an integral value to int, instead of silently truncating a fractional one."""
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    result = round(value)
+    if abs(value - result) > 1e-9:
+        raise ValueError(f"expected an integral value, but got {value}")
+    return result
 
 _SCIP_BOUNDTYPE_TO_STRING = {SCIP_BOUNDTYPE_UPPER: '<=',
                              SCIP_BOUNDTYPE_LOWER: '>='}

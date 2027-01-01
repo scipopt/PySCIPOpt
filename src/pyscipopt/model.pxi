@@ -2906,7 +2906,7 @@ cdef class Model(BaseModel):
         if constype == 'linear':
             PY_SCIP_CALL(SCIPaddCoefLinear(self._scip, cons.scip_cons, var.scip_var, coeff))
         elif constype == 'knapsack':
-            PY_SCIP_CALL(SCIPaddCoefKnapsack(self._scip, cons.scip_cons, var.scip_var, coeff))
+            PY_SCIP_CALL(SCIPaddCoefKnapsack(self._scip, cons.scip_cons, var.scip_var, _to_int(coeff)))
         else:
             raise NotImplementedError("Adding coefficients to %s constraints is not implemented." % constype)
 
@@ -3413,7 +3413,7 @@ cdef class Model(BaseModel):
 
         cdef int nvars = len(vars)
         cdef int i
-        cdef SCIP_Longint* weights_array = <SCIP_Longint*> malloc(nvars * sizeof(SCIP_Real))
+        cdef SCIP_Longint* weights_array
         cdef SCIP_CONS* scip_cons
         cdef _VarArray wrapper
 
@@ -3423,6 +3423,9 @@ cdef class Model(BaseModel):
             name = 'c'+str(SCIPgetNConss(self._scip)+1)
 
         wrapper = _VarArray(vars)
+        weights = [_to_int(weight) for weight in weights]
+        capacity = _to_int(capacity)
+        weights_array = <SCIP_Longint*> malloc(nvars * sizeof(SCIP_Longint))
         for i in range(nvars):
             weights_array[i] = <SCIP_Longint>weights[i]
 
@@ -3500,8 +3503,8 @@ cdef class Model(BaseModel):
 
         cdef int nvars = len(vars)
         cdef int i
-        cdef int* durations_array = <int*> malloc(nvars * sizeof(int))
-        cdef int* demands_array = <int*> malloc(nvars * sizeof(int))
+        cdef int* durations_array
+        cdef int* demands_array
         cdef SCIP_CONS* scip_cons
         cdef _VarArray wrapper
 
@@ -3511,6 +3514,11 @@ cdef class Model(BaseModel):
             name = 'c'+str(SCIPgetNConss(self._scip)+1)
 
         wrapper = _VarArray(vars)
+        durations = [_to_int(duration) for duration in durations]
+        demands = [_to_int(demand) for demand in demands]
+        capacity = _to_int(capacity)
+        durations_array = <int*> malloc(nvars * sizeof(int))
+        demands_array = <int*> malloc(nvars * sizeof(int))
         for i in range(nvars):
             durations_array[i] = <int>durations[i]
             demands_array[i] = <int>demands[i]
@@ -4406,17 +4414,18 @@ cdef class Model(BaseModel):
         ----------
         cons : Constraint
             knapsack constraint to change the capacity from
-        capacity : float or None
-            new capacity (set to None for +infinity)
+        capacity : int or None
+            new capacity (set to None for no limit)
 
         """
         constype = bytes(SCIPconshdlrGetName(SCIPconsGetHdlr(cons.scip_cons))).decode('UTF-8')
         assert constype == 'knapsack', "method cannot be called for constraints of type " + constype
 
         if capacity is None:
-           capacity = SCIPinfinity(self._scip)
+           # SCIPinfinity() does not fit into an integer, leave some room for SCIP to calculate with the capacity
+           capacity = LLONG_MAX // 4
 
-        PY_SCIP_CALL(SCIPchgCapacityKnapsack(self._scip, cons.scip_cons, capacity))
+        PY_SCIP_CALL(SCIPchgCapacityKnapsack(self._scip, cons.scip_cons, _to_int(capacity)))
 
     def chgLhs(self, Constraint cons, lhs):
         """
@@ -4576,12 +4585,12 @@ cdef class Model(BaseModel):
             knapsack constraint
         var : Variable
             variable of constraint entry
-        weight : float
+        weight : int
             coefficient of constraint entry
 
         """
 
-        PY_SCIP_CALL( SCIPaddCoefKnapsack(self._scip, cons.scip_cons, var.scip_var, weight) )
+        PY_SCIP_CALL( SCIPaddCoefKnapsack(self._scip, cons.scip_cons, var.scip_var, _to_int(weight)) )
 
     def getActivity(self, Constraint cons, Solution sol = None):
         """
