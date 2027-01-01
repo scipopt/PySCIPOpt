@@ -5801,7 +5801,7 @@ cdef class Model(BaseModel):
     def getSolVal(
         self,
         Solution sol,
-        expr: Union[Expr, GenExpr, MatrixExpr],
+        expr: Union[ExprLike, MatrixExprLike],
     ) -> Union[float, np.ndarray]:
         """
         Retrieve value of given variable or expression in the given solution.
@@ -5812,7 +5812,7 @@ cdef class Model(BaseModel):
             Solution to query the value from. If None, the current LP/pseudo solution is
             used.
 
-        expr : Expr, GenExpr, MatrixExpr
+        expr : Variable, Expr, GenExpr, MatrixVariable, MatrixExpr or MatrixGenExpr
             Expression to query the value of.
 
         Returns
@@ -5827,14 +5827,14 @@ cdef class Model(BaseModel):
         # no need to create a NULL solution wrapper in case we have a variable
         return (sol or Solution.create(self._scip, NULL))[expr]
 
-    def getVal(self, expr: Union[Expr, GenExpr, MatrixExpr]) -> Union[float, np.ndarray]:
+    def getVal(self, expr: Union[ExprLike, MatrixExprLike]) -> Union[float, np.ndarray]:
         """
         Retrieve the value of the given variable or expression in the best known solution.
         Can only be called after solving is completed.
 
         Parameters
         ----------
-        expr : Expr, GenExpr or MatrixExpr
+        expr : Variable, Expr, GenExpr, MatrixVariable, MatrixExpr or MatrixGenExpr
             Expression to query the value of.
 
         Returns
