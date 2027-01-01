@@ -122,3 +122,54 @@ def test_chgReoptObjective_with_variable(model):
     m.chgReoptObjective(x, sense="maximize")
     m.optimize()
     assert m.getVal(x) == pytest.approx(10.0)
+
+class _VariableOnlyOperand:
+    """Right operand that accepts Variable but rejects its Expr view.
+
+    Guards the reflected-dispatch contract: when ExprLike.__add__ (resp.
+    __mul__/__truediv__) answers NotImplemented, Python must retry with the
+    original Variable, not with the erased Expr view returned by as_expr().
+    """
+
+    def __init__(self, tag):
+        self.tag = tag
+
+    def __radd__(self, other):
+        if isinstance(other, Variable):
+            return ("radd", other)
+        return NotImplemented
+
+    def __rmul__(self, other):
+        if isinstance(other, Variable):
+            return ("rmul", other)
+        return NotImplemented
+
+    def __rtruediv__(self, other):
+        if isinstance(other, Variable):
+            return ("rtruediv", other)
+        return NotImplemented
+
+
+def test_reflected_add_dispatch_keeps_variable(model):
+    _, x, _ = model
+    operand = _VariableOnlyOperand("add")
+    result = x + operand
+    assert result == ("radd", x)
+    assert result[1] is x
+
+
+def test_reflected_mul_dispatch_keeps_variable(model):
+    _, x, _ = model
+    operand = _VariableOnlyOperand("mul")
+    result = x * operand
+    assert result == ("rmul", x)
+    assert result[1] is x
+
+
+def test_reflected_truediv_dispatch_keeps_variable(model):
+    _, x, _ = model
+    operand = _VariableOnlyOperand("truediv")
+    result = x / operand
+    assert result == ("rtruediv", x)
+    assert result[1] is x
+

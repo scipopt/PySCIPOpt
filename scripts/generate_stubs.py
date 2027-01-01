@@ -135,7 +135,7 @@ class StubGenerator:
 
         # Known parent classes mapping (from class name to parent in stubs)
         self.inheritance_map = {
-            'Variable': 'Expr',
+            'Variable': 'ExprLike',
             'Constant': 'GenExpr',
             'VarExpr': 'GenExpr',
             'PowExpr': 'GenExpr',
@@ -146,7 +146,7 @@ class StubGenerator:
             'MatrixConstraint': 'numpy.ndarray',
             'MatrixExprCons': 'numpy.ndarray',
             'MatrixGenExpr': 'MatrixExpr',
-            'MatrixVariable': 'MatrixExpr',
+            'MatrixVariable': 'MatrixExprLike',
         }
 
     def parse_pxi_file(self, filepath: Path) -> None:

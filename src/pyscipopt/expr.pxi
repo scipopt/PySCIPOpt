@@ -310,7 +310,7 @@ cdef class ExprLike:
         return key in self.as_expr().terms
 
     def __add__(self, other, /):
-        return _expr_add(self.as_expr(), other)
+        return _expr_add(self, other)
 
     def __radd__(self, other, /):
         return self + other
@@ -322,13 +322,13 @@ cdef class ExprLike:
         return (-self) + other
 
     def __mul__(self, other, /):
-        return _expr_mul(self.as_expr(), other)
+        return _expr_mul(self, other)
 
     def __rmul__(self, other, /):
         return self * other
 
     def __truediv__(self, other, /):
-        return self.as_expr() / other
+        return _expr_truediv(self, other)
 
     def __rtruediv__(self, other, /) -> GenExpr:
         return buildGenExprObj(other) / self
@@ -416,14 +416,6 @@ cdef class Expr(ExprLike):
             _to_dict(self, other, copy=False)
 
         return self
-
-    def __truediv__(self, other, /):
-        if not _is_expr_compatible(other):
-            return NotImplemented
-
-        if _is_number(other):
-            return 1.0 / other * self
-        return buildGenExprObj(self) / other
 
     def __rtruediv__(self, other, /) -> GenExpr:
         if not _is_expr_compatible(other):
@@ -1305,26 +1297,28 @@ cdef dict _to_dict(
     return children
 
 
-cdef object _expr_add(Expr self, object other):
+cdef object _expr_add(ExprLike self, object other):
     if not _is_expr_compatible(other):
         if isinstance(other, GenExpr):
             return other + self
         return NotImplemented
 
+    cdef Expr self_expr = self.as_expr()
     if _is_number(other):
-        terms = self.terms.copy()
+        terms = self_expr.terms.copy()
         terms[CONST] = terms.get(CONST, 0.0) + <double>other
         return Expr(terms)
 
-    return Expr(_to_dict(self, other, copy=True))
+    return Expr(_to_dict(self_expr, other, copy=True))
 
 
-cdef object _expr_mul(Expr self, object other):
+cdef object _expr_mul(ExprLike self, object other):
     if not _is_expr_compatible(other):
         if isinstance(other, GenExpr):
             return other * self
         return NotImplemented
 
+    cdef Expr self_expr = self.as_expr()
     cdef dict other_terms, res = {}
     cdef Py_ssize_t pos1 = <Py_ssize_t>0, pos2 = <Py_ssize_t>0
     cdef PyObject *k1_ptr = NULL
@@ -1337,12 +1331,12 @@ cdef object _expr_mul(Expr self, object other):
 
     if _is_number(other):
         coef = <double>other
-        while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
+        while PyDict_Next(self_expr.terms, &pos1, &k1_ptr, &v1_ptr):
             res[<Term>k1_ptr] = <double>(<object>v1_ptr) * coef
 
     elif isinstance(other, (Variable, Expr)):
         other_terms = (<ExprLike>other).as_expr().terms
-        while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
+        while PyDict_Next(self_expr.terms, &pos1, &k1_ptr, &v1_ptr):
             pos2 = <Py_ssize_t>0
             while PyDict_Next(other_terms, &pos2, &k2_ptr, &v2_ptr):
                 child = (<Term>k1_ptr) * (<Term>k2_ptr)
@@ -1352,6 +1346,16 @@ cdef object _expr_mul(Expr self, object other):
                 else:
                     res[child] = coef
     return Expr(res)
+
+
+cdef object _expr_truediv(ExprLike self, object other):
+    if not _is_expr_compatible(other):
+        return NotImplemented
+
+    cdef Expr self_expr = self.as_expr()
+    if _is_number(other):
+        return 1.0 / other * self_expr
+    return buildGenExprObj(self_expr) / other
 
 
 cdef object _expr_richcmp(

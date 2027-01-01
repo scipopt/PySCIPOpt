@@ -2867,7 +2867,7 @@ cdef class Model(BaseModel):
 
         return SCIPgetDualfarkasLogicor(self._scip, transcons)
 
-    def addExprNonlinear(self, Constraint cons, ExprLike expr, double coef):
+    def addExprNonlinear(self, Constraint cons, expr, double coef):
         """
         Add coef*expr to nonlinear constraint.
 
