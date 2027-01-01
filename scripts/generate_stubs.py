@@ -142,10 +142,11 @@ class StubGenerator:
             'UnaryExpr': 'GenExpr',
             'SumExpr': 'GenExpr',
             'ProdExpr': 'GenExpr',
-            'MatrixExpr': 'numpy.ndarray',
+            'MatrixExprLike': 'numpy.ndarray',
+            'MatrixExpr': 'MatrixExprLike',
             'MatrixConstraint': 'numpy.ndarray',
             'MatrixExprCons': 'numpy.ndarray',
-            'MatrixGenExpr': 'MatrixExpr',
+            'MatrixGenExpr': 'MatrixExprLike',
             'MatrixVariable': 'MatrixExprLike',
         }
 
