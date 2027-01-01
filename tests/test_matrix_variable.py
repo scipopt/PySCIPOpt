@@ -1,6 +1,4 @@
 import operator
-from time import time
-from timeit import timeit
 
 import numpy as np
 import pytest
@@ -323,49 +321,24 @@ def test_matrix_sum_out():
         np.sum(x, axis=0, out=np.empty((5, 3), dtype=object))
 
 
-@pytest.mark.skip(reason="Performance test")
-@pytest.mark.parametrize("n", [100])
-def test_matrix_sum_axis_is_none_performance(n):
+@pytest.mark.parametrize(
+    "operation",
+    [
+        pytest.param(lambda x: x.sum(), id="sum"),
+        pytest.param(lambda x: x.sum(axis=0), id="sum-axis"),
+        pytest.param(lambda x: x.mean(axis=0), id="mean-axis"),
+        pytest.param(lambda x: np.array([[0, 0], [1, 1]]) @ x, id="dot"),
+    ],
+)
+def test_matrix_expression_values(operation):
     model = Model()
-    x = model.addMatrixVar((n, n))
+    values = np.arange(6).reshape(2, 3)
+    x = model.addMatrixVar(values.shape)
+    sol = model.createSol()
+    for index, value in np.ndenumerate(values):
+        sol[x[index]] = value
 
-    number = 5
-    # Optimized sum via `quicksum`
-    matrix = timeit(lambda: x.sum(), number=number) / number
-    # Original sum via `np.ndarray.sum`
-    orig = timeit(lambda: x.view(np.ndarray).sum(), number=number) / number
-
-    assert model.isGE(orig * 1.25, matrix)
-
-
-@pytest.mark.skip(reason="Performance test")
-@pytest.mark.parametrize("n", [100])
-def test_matrix_sum_axis_not_none_performance(n):
-    model = Model()
-    x = model.addMatrixVar((n, n))
-
-    number = 5
-    # Optimized sum via `quicksum`
-    matrix = timeit(lambda: x.sum(axis=0), number=number) / number
-    # Original sum via `np.ndarray.sum`
-    orig = timeit(lambda: x.view(np.ndarray).sum(axis=0), number=number) / number
-
-    assert model.isGE(orig * 1.25, matrix)
-
-
-@pytest.mark.skip(reason="Performance test")
-@pytest.mark.parametrize("n", [100])
-def test_matrix_mean_performance(n):
-    model = Model()
-    x = model.addMatrixVar((n, n))
-
-    number = 5
-    # Original mean via `np.ndarray.mean`
-    matrix = timeit(lambda: x.mean(axis=0), number=number) / number
-    # Optimized mean via `quicksum`
-    orig = timeit(lambda: x.view(np.ndarray).mean(axis=0), number=number) / number
-
-    assert model.isGE(orig * 1.25, matrix)
+    np.testing.assert_allclose(np.asarray(sol[operation(x)], dtype=float), operation(values))
 
 
 def test_matrix_mean():
@@ -382,20 +355,6 @@ def test_matrix_mean_where():
 
     model.setObjective(x.mean(where=[True, False, True]))
     assert [v.getObj() for v in x] == [0.5, 0, 0.5]
-
-
-@pytest.mark.skip(reason="Performance test")
-@pytest.mark.parametrize("n", [100])
-def test_matrix_dot_performance(n):
-    model = Model()
-    x = model.addMatrixVar((n, n))
-    a = np.vstack((np.zeros((n // 2, n)), np.ones((n // 2, n))))
-
-    number = 5
-    matrix = timeit(lambda: a @ x, number=number) / number
-    orig = timeit(lambda: a @ x.view(np.ndarray), number=number) / number
-
-    assert model.isGE(orig * 1.25, matrix)
 
 
 def test_matrix_dot_value():
@@ -568,31 +527,16 @@ def test_matrix_var_may_round_direction():
     assert x.varMayRound("up").tolist() == [True, False]
 
 
-@pytest.mark.skip(reason="Performance test")
-def test_add_cons_performance():
-    start_orig = time()
-    m = Model()
-    x = {}
-    for i in range(1000):
-        for j in range(100):
-            x[(i, j)] = m.addVar(vtype="C", obj=1)
+def test_matrix_constraint_bounds():
+    model = Model()
+    bounds = np.arange(1, 7).reshape(2, 3)
+    x = model.addMatrixVar(bounds.shape, obj=1)
+    model.addMatrixCons(x <= bounds)
+    model.setMaximize()
+    model.optimize()
 
-    for i in range(1000):
-        for j in range(100):
-            m.addCons(x[i, j] <= 1)
-
-    end_orig = time()
-
-    m = Model()
-    start_matrix = time()
-    x = m.addMatrixVar(shape=(1000, 100), vtype="C", obj=1)
-    m.addMatrixCons(x <= 1)
-    end_matrix = time()
-
-    matrix_time = end_matrix - start_matrix
-    orig_time = end_orig - start_orig
-
-    assert m.isGT(orig_time, matrix_time)
+    assert model.getStatus() == "optimal"
+    np.testing.assert_allclose(np.asarray(model.getVal(x), dtype=float), bounds)
 
 
 def test_matrix_cons_indicator():
