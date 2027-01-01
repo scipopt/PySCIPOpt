@@ -3,6 +3,7 @@ import pytest
 from pyscipopt import Model, quicksum, sqrt
 from pyscipopt.scip import (
     CONST,
+    Constant,
     Expr,
     ExprCons,
     ExprLike,
@@ -236,3 +237,13 @@ def test_pow_zero_and_one(model):
     # General integer powers are unchanged.
     assert ((x + y) ** 2).terms == (x * x + 2 * x * y + y * y).terms
     assert type((x + 1) ** 3) is Expr
+
+def test_constant_pow_stays_real_for_integral_exponents():
+    # Cython's C double ** double goes through complex power and can produce a
+    # tiny imaginary part; Constant powers must keep real Python float semantics.
+    assert type(Constant(-2.0) ** 5) is Constant
+    assert (Constant(-2.0) ** 5).number == -32.0
+    assert (Constant(-2.0) ** 10).number == 1024.0
+    assert (Constant(-2.0) ** Constant(5.0)).number == -32.0
+    with pytest.raises(TypeError):
+        Constant(-2.0) ** 2.5

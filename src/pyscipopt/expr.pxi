@@ -717,20 +717,7 @@ cdef class GenExpr(ExprLike):
         return self * divisor**(-1)
 
     def __pow__(self, other, mod=None, /):
-        cdef double expo_num
-
-        if _is_number(other):
-            expo_num = <double>other
-        elif isinstance(other, Constant):
-            expo_num = (<Constant>other).number
-        elif _is_genexpr_compatible(other):
-            raise NotImplementedError("exponents must be numbers")
-        else:
-            raise TypeError(f"unsupported type {type(other).__name__!s}")
-
-        if <type>Py_TYPE(self) is Constant:
-            return Constant((<Constant>self).number ** expo_num)
-
+        cdef double expo_num = _pow_exponent(other)
         cdef PowExpr res = PowExpr()
         res.children.append(self)
         res.expo = expo_num
@@ -1071,6 +1058,11 @@ cdef class Constant(GenExpr):
     def __neg__(self, /) -> Constant:
         return Constant(-self.number)
 
+    def __pow__(self, other, mod=None, /):
+        # Builtin pow keeps negative bases with integral exponents real;
+        # Cython's double ** double would go through complex power.
+        return Constant(pow(self.number, _pow_exponent(other)))
+
     def __repr__(self) -> str:
         return str(self.number)
 
@@ -1340,6 +1332,16 @@ cdef object _expr_truediv(ExprLike self, object other):
     if _is_number(other):
         return 1.0 / other * self_expr
     return buildGenExprObj(self_expr) / other
+
+
+cdef double _pow_exponent(object other) except *:
+    if _is_number(other):
+        return <double>other
+    if isinstance(other, Constant):
+        return (<Constant>other).number
+    if _is_genexpr_compatible(other):
+        raise NotImplementedError("exponents must be numbers")
+    raise TypeError(f"unsupported type {type(other).__name__!s}")
 
 
 cdef object _expr_richcmp(
