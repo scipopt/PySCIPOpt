@@ -720,6 +720,42 @@ def test_matrix_cons_disjunction():
     assert m2.isEQ(m2.getVal(o2), 6)
 
 
+@pytest.mark.parametrize(
+    "switch_cost, expected_switch, expected_starts",
+    [
+        pytest.param(1, 1, [0, 4, 8, 12], id="broadcast-switch"),
+        pytest.param(3, 0, [2, 6, 10, 14], id="avoid-reserved-slots"),
+    ],
+)
+def test_matrix_disjunction_scalar_broadcast(switch_cost, expected_switch, expected_starts):
+    """Minimize the initial delay plus the cost of switching channels.
+
+    Four transmissions are spaced four slots apart. They can switch together
+    to a free channel and start immediately, or delay the whole schedule by
+    up to three slots to avoid reserved slots on the original channel.
+    """
+    m = Model()
+    m.hideOutput()
+    starts = m.addMatrixVar(4, vtype="I")
+    switch = m.addVar(vtype="B")
+
+    m.addMatrixCons(starts[1:] == starts[:-1] + 4)
+    m.addCons(starts[0] <= 3 * (1 - switch))
+
+    # At cost 1, the scalar switch must bypass conflicts at both slots 0 and 12.
+    # At cost 3, delaying by 2 is cheaper. The third transmission must go
+    # before its reserved slot (10 < 11) and the others must go after theirs.
+    reserved = np.array([0, 5, 11, 12])
+    m.addMatrixConsDisjunction([switch == 1, starts <= reserved - 1, starts >= reserved + 1])
+    m.setObjective(starts[0] + switch_cost * switch)
+    m.optimize()
+
+    assert m.getStatus() == "optimal"
+    assert m.isEQ(m.getObjVal(), min(switch_cost, 2))
+    assert m.isEQ(m.getVal(switch), expected_switch)
+    assert np.allclose(m.getVal(starts), expected_starts)
+
+
 def test_matrix_compare_with_expr():
     m = Model()
     var = m.addVar(vtype="B", ub=0)

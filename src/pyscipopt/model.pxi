@@ -3154,8 +3154,8 @@ cdef class Model(BaseModel):
 
         for idx in np.ndindex(cons.shape):
             matrix_cons[idx] = self.addCons(cons[idx], name=matrix_names[idx], initial=matrix_initial[idx],
-                                            separate=matrix_separate[idx], check=matrix_check[idx],
-                                            propagate=matrix_propagate[idx], local=matrix_local[idx],
+                                            separate=matrix_separate[idx], enforce=matrix_enforce[idx],
+                                            check=matrix_check[idx], propagate=matrix_propagate[idx], local=matrix_local[idx],
                                             modifiable=matrix_modifiable[idx], dynamic=matrix_dynamic[idx],
                                             removable=matrix_removable[idx], stickingatnode=matrix_stickingatnode[idx])
 
