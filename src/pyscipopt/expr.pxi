@@ -336,10 +336,18 @@ cdef class ExprLike:
         return buildGenExprObj(other) / self
 
     def __pow__(self, other, mod=None, /):
-        return _expr_pow(self, other)
+        return self.as_expr() ** other
 
     def __rpow__(self, other, mod=None, /):
-        return _expr_rpow(self, other)
+        if not _is_number(other):
+            raise TypeError(
+                f"unsupported base type {type(other).__name__!r} for exponentiation"
+            )
+
+        cdef double base = <double>other
+        if base <= 0.0:
+            raise ValueError(f"Base of a**x must be positive, got {base:g}")
+        return (self * Constant(base).log()).exp()
 
     def __richcmp__(self, other, int op):
         return _expr_richcmp(self, other, op)
@@ -419,6 +427,19 @@ cdef class Expr(ExprLike):
 
         return self
 
+    def __pow__(self, other, mod=None, /):
+        if not (float(other).is_integer() and other >= 0):
+            return buildGenExprObj(self) ** other
+
+        exp = int(other)
+        if exp == 0:
+            return 1
+
+        cdef Expr res = self.copy()
+        for _ in range(1, exp):
+            res *= self
+        return res
+
     def __repr__(self) -> str:
         return 'Expr(%s)' % repr(self.terms)
 
@@ -469,8 +490,6 @@ cdef class ExprCons:
         self._rhs = rhs
         assert not (lhs is None and rhs is None)
         self.normalize()
-        assert not isinstance(self.expr, Variable), \
-            "ExprCons.expr must be a plain Expr after normalize()"
 
     cdef void normalize(self):
         '''move constant terms in expression to bounds'''
@@ -696,6 +715,26 @@ cdef class GenExpr(ExprLike):
         if <type>Py_TYPE(divisor) is Constant and divisor.number == 0.0:
             raise ZeroDivisionError("cannot divide by 0")
         return self * divisor**(-1)
+
+    def __pow__(self, other, mod=None, /):
+        cdef double expo_num
+
+        if _is_number(other):
+            expo_num = <double>other
+        elif isinstance(other, Constant):
+            expo_num = (<Constant>other).number
+        elif _is_genexpr_compatible(other):
+            raise NotImplementedError("exponents must be numbers")
+        else:
+            raise TypeError(f"unsupported type {type(other).__name__!s}")
+
+        if <type>Py_TYPE(self) is Constant:
+            return Constant((<Constant>self).number ** expo_num)
+
+        cdef PowExpr res = PowExpr()
+        res.children.append(self)
+        res.expo = expo_num
+        return res
 
     cpdef double degree(self) except? -1:
         '''Note: none of these expressions should be polynomial'''
@@ -1301,46 +1340,6 @@ cdef object _expr_truediv(ExprLike self, object other):
     if _is_number(other):
         return 1.0 / other * self_expr
     return buildGenExprObj(self_expr) / other
-
-
-cdef object _expr_pow(ExprLike self, object other):
-    cdef Expr self_expr
-    cdef GenExpr expo_obj
-    cdef Constant expo
-    cdef PowExpr ans
-
-    if isinstance(self, (Variable, Expr)):
-        self_expr = self.as_expr()
-        if float(other).is_integer() and other >= 0:
-            exp = int(other)
-        else:
-            return buildGenExprObj(self_expr) ** other
-
-        res = 1
-        for _ in range(exp):
-            res *= self_expr
-        return res
-
-    expo_obj = buildGenExprObj(other)
-    if <type>Py_TYPE(expo_obj) is not Constant:
-        raise NotImplementedError("exponents must be numbers")
-    expo = <Constant>expo_obj
-    if <type>Py_TYPE(self) is Constant:
-        return Constant((<Constant>self).number ** expo.number)
-    ans = PowExpr()
-    ans.children.append(self)
-    ans.expo = expo.number
-    return ans
-
-
-cdef object _expr_rpow(ExprLike self, object other):
-    if not _is_number(other):
-        raise TypeError(f"Unsupported base type {type(other)} for exponentiation.")
-
-    cdef double base = <double>other
-    if base <= 0.0:
-        raise ValueError("Base of a**x must be positive, as expression is reformulated to scip.exp(x * scip.log(a)); got %g" % base)
-    return (self * Constant(base).log()).exp()
 
 
 cdef object _expr_richcmp(
