@@ -4007,8 +4007,9 @@ cdef class Model(BaseModel):
                 removable=False, stickingatnode=False):
         """Add an indicator constraint for the linear inequality `cons`.
 
-        The `binvar` argument models the redundancy of the linear constraint. A solution for which
-        `binvar` is 1 must satisfy the constraint.
+        The inequality must hold when `binvar` is 1 (0 if `activeone` is False).
+        When building a solution by hand, set the auxiliary slack variable returned
+        by `getSlackVarIndicator` or call `makeIndicatorFeasible` before checking it.
 
         Parameters
         ----------
@@ -4297,6 +4298,40 @@ cdef class Model(BaseModel):
         """
         cdef SCIP_VAR* var = SCIPgetSlackVarIndicator(cons.scip_cons)
         return self._getOrCreateVar(var)
+
+    def makeIndicatorFeasible(self, Constraint cons not None, Solution solution not None):
+        """
+        Try to satisfy one indicator constraint by adjusting the solution in place.
+
+        For an initial solution, call this before presolving with the slack
+        variable initialized to zero. SCIP may change both the slack variable
+        and the binary variable. Use `checkSol` afterwards to check feasibility
+        for the entire model.
+
+        Parameters
+        ----------
+        cons : Constraint
+            Indicator constraint with a binary variable.
+        solution : Solution
+            Complete candidate solution to adjust before adding it to the model.
+
+        Returns
+        -------
+        bool
+            Whether SCIP changed the solution.
+        """
+        cdef SCIP_Bool changed
+        if (self._modelconss.get(<size_t>cons.scip_cons) is not cons
+                or cons.getConshdlrName() != "indicator"):
+            raise ValueError("Expected an indicator constraint from this model")
+        if SCIPgetBinaryVarIndicator(cons.scip_cons) == NULL:
+            raise ValueError("The indicator constraint needs a binary variable")
+        if solution.sol == NULL or solution.scip != self._scip:
+            raise ValueError("Expected a valid solution from this model")
+        if SCIPsolGetOrigin(solution.sol) == SCIP_SOLORIGIN_PARTIAL:
+            raise ValueError("Cannot adjust a partial solution")
+        PY_SCIP_CALL(SCIPmakeIndicatorFeasible(self._scip, cons.scip_cons, solution.sol, &changed))
+        return changed
 
     def addPyCons(self, Constraint cons):
         """

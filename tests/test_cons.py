@@ -283,21 +283,71 @@ def test_cons_knapsack_with_matrix_vars():
 
     assert (m.getVal(vars) == [0, 1, 1]).all()
 
-@pytest.mark.xfail(
-    reason="addConsIndicator doesn't behave as expected when binary variable is False. See Issue #717."
-)
-def test_cons_indicator_fail():
+
+@pytest.mark.parametrize("activeone", [True, False])
+def test_cons_indicator_solution(activeone):
+    # Reproduce #717 without letting the solver find a replacement solution.
     m = Model()
+    m.setPresolve(SCIP_PARAMSETTING.OFF)
+    m.setHeuristics(SCIP_PARAMSETTING.OFF)
+    m.setLongintParam("limits/nodes", 0)
     binvar = m.addVar(vtype="B")
     x = m.addVar(vtype="C", lb=1, ub=3)
-    m.addConsIndicator(x <= 2, binvar)
-
+    cons = m.addConsIndicator(x <= 2, binvar, activeone=activeone)
+    slack = m.getSlackVarIndicator(cons)
     m.setObjective(x, "maximize")
 
-    sol = m.createSol(None)
-    m.setSolVal(sol, x, 3)
-    m.setSolVal(sol, binvar, 0)
-    assert m.checkSol(sol)  # solution should be feasible
+    sol = m.createSol()
+    sol[x] = 3
+    sol[binvar] = int(not activeone)
+    # The auxiliary row x - slack <= 2 still needs a positive slack.
+    assert not m.checkSol(sol, printreason=False)
+    assert m.makeIndicatorFeasible(cons, sol)
+    assert sol[slack] == 1
+    assert sol[binvar] == int(not activeone)
+    assert not m.makeIndicatorFeasible(cons, sol)
+    assert m.checkSol(sol)
+    assert m.addSol(sol)
+    m.optimize()
+    assert m.getBestSol() is not None
+    assert m.getVal(x) == 3
+
+
+def test_make_indicator_feasible_changes_binary():
+    m = Model()
+    b = m.addVar(vtype="B")
+    x = m.addVar()
+    cons = m.addConsIndicator(x >= 2, b)
+    sol = m.createSol()
+    sol[x] = 1
+    sol[b] = 1
+    assert not m.checkSol(sol, printreason=False)
+    assert m.makeIndicatorFeasible(cons, sol)
+    assert sol[b] == 0
+    assert sol[m.getSlackVarIndicator(cons)] == 1
+    assert m.checkSol(sol)
+
+
+def test_make_indicator_feasible_invalid_inputs():
+    m = Model()
+    x = m.addVar()
+    b = m.addVar(vtype="B")
+    cons = m.addConsIndicator(x <= 2, b)
+    sol = m.createSol()
+
+    with pytest.raises(ValueError, match="indicator constraint"):
+        m.makeIndicatorFeasible(m.addCons(x <= 3), sol)
+    with pytest.raises(ValueError, match="binary variable"):
+        m.makeIndicatorFeasible(m.addConsIndicator(x <= 3), sol)
+    with pytest.raises(ValueError, match="partial solution"):
+        m.makeIndicatorFeasible(cons, m.createPartialSol())
+    other = Model()
+    with pytest.raises(ValueError, match="from this model"):
+        m.makeIndicatorFeasible(cons, other.createSol())
+    m.freeSol(sol)
+    with pytest.raises(ValueError, match="valid solution"):
+        m.makeIndicatorFeasible(cons, sol)
+
 
 def test_addConsCardinality():
     m = Model()

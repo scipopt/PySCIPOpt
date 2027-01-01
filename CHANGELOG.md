@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Added
+- Added `Model.makeIndicatorFeasible()` to adjust a candidate solution for an indicator constraint (#717).
 ### Fixed
 - Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
 - Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions

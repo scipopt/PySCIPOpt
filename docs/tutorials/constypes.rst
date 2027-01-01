@@ -139,6 +139,37 @@ An example of such a constraint handler
 is presented in the lazy constraint tutorial for modelling the subtour elimination
 constraints :doc:`here </tutorials/lazycons>`
 
+Initial solutions with indicator constraints
+--------------------------------------------
+
+Suppose that ``b = 1`` implies ``x <= 2``. SCIP adds a nonnegative slack variable
+``s`` and enforces ``x - s <= 2`` even when ``b = 0``. When ``b = 1``, the slack
+must be zero. Since ``createSol()`` initializes all variables to zero, setting
+``x = 3`` and ``b = 0`` leaves the auxiliary inequality violated until ``s >= 1``.
+
+Use ``makeIndicatorFeasible()`` to adjust the candidate before submitting it.
+SCIP may change both the slack and the binary variable, so check the entire
+solution afterwards.
+
+.. code-block:: python
+
+  from pyscipopt import Model
+
+  model = Model()
+  b = model.addVar(vtype="B")
+  x = model.addVar(lb=1, ub=3)
+  indicator = model.addConsIndicator(x <= 2, b)
+  sol = model.createSol()
+  sol[x] = 3
+  sol[b] = 0
+  model.makeIndicatorFeasible(indicator, sol)
+  if model.checkSol(sol):
+      model.addSol(sol)
+
+To preserve the binary value, set the slack directly in place of the call to
+``makeIndicatorFeasible()``. In this example, use
+``sol[model.getSlackVarIndicator(indicator)] = 1``.
+
 What is a Row?
 ================
 
