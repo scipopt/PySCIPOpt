@@ -9,7 +9,7 @@ except ImportError:
     from numpy.core.numeric import normalize_axis_tuple
 
 cimport numpy as cnp
-from pyscipopt.scip cimport Expr, Solution
+from pyscipopt.scip cimport Expr, ExprLike, Solution
 
 cnp.import_array()
 
@@ -54,7 +54,14 @@ class MatrixExpr(np.ndarray):
         args = tuple(_ensure_array(arg) for arg in args)
         if method == "reduce":  # Handle reduction operations, e.g., np.sum(a)
             if ufunc is np.add:
-                res = _core_sum(args[0], **kwargs)
+                res = _core_sum(
+                    args[0],
+                    kwargs.get("axis"),
+                    kwargs.get("keepdims", False),
+                    kwargs.get("initial"),
+                    kwargs.get("where", True),
+                    kwargs.get("out"),
+                )
 
         if method == "__call__":  # Standard ufunc call, e.g., np.add(a, b)
             if ufunc in {np.matmul, np.dot}:
@@ -101,10 +108,14 @@ class MatrixExprCons(np.ndarray):
         raise NotImplementedError("can only support '<=' or '>='")
 
 
-_vec_le = np.frompyfunc(operator.le, 2, 1)
-_vec_ge = np.frompyfunc(operator.ge, 2, 1)
-_vec_eq = np.frompyfunc(operator.eq, 2, 1)
-_vec_evaluate = np.frompyfunc(lambda expr, sol: expr._evaluate(sol), 2, 1)
+cdef inline object _expr_evaluate(ExprLike expr, Solution sol):
+    return expr._evaluate(sol)
+
+
+cdef object _vec_le = np.frompyfunc(operator.le, 2, 1)
+cdef object _vec_ge = np.frompyfunc(operator.ge, 2, 1)
+cdef object _vec_eq = np.frompyfunc(operator.eq, 2, 1)
+cdef object _vec_evaluate = np.frompyfunc(_expr_evaluate, 2, 1)
 
 
 cdef inline _ensure_array(arg, bint convert_scalar = True):
@@ -115,7 +126,7 @@ cdef inline _ensure_array(arg, bint convert_scalar = True):
     return np.array(arg, dtype=object) if convert_scalar else arg
 
 
-def _core_dot(cnp.ndarray a, cnp.ndarray b) -> Union[Expr, np.ndarray]:
+cdef object _core_dot(cnp.ndarray a, cnp.ndarray b):
     """
     Perform matrix multiplication between a N-Demension constant array and a N-Demension
     `np.ndarray` of type `object` and containing `Expr` objects.
@@ -152,7 +163,7 @@ def _core_dot(cnp.ndarray a, cnp.ndarray b) -> Union[Expr, np.ndarray]:
     return NotImplemented
 
 
-def _core_dot_2d(cnp.ndarray a, cnp.ndarray x) -> np.ndarray:
+cdef object _core_dot_2d(cnp.ndarray a, cnp.ndarray x):
     """
     Perform matrix multiplication between a 2-Demension constant array and a 2-Demension
     `np.ndarray` of type `object` and containing `Expr` objects.
@@ -187,22 +198,25 @@ def _core_dot_2d(cnp.ndarray a, cnp.ndarray x) -> np.ndarray:
     return res
 
 
-_core_dot_nd = np.vectorize(
-    _core_dot_2d,
+cdef inline object _core_dot_2d_wrap(object a, object x):
+    return _core_dot_2d(<cnp.ndarray>a, <cnp.ndarray>x)
+
+
+cdef object _core_dot_nd = np.vectorize(
+    _core_dot_2d_wrap,
     otypes=[object],
     signature="(m,n),(n,p)->(m,p)",
 )
 
 
-def _core_sum(
+cdef object _core_sum(
     cnp.ndarray a,
     axis: Optional[Union[int, Tuple[int, ...]]] = None,
     keepdims: bool = False,
     initial=None,
     where=True,
     out: Optional[Tuple[np.ndarray]] = None,
-    **kwargs,
-) -> Union[Expr, np.ndarray]:
+):
     """
     Return the sum of the array elements over the given axis.
 
@@ -232,10 +246,6 @@ def _core_sum(
     out : tuple of np.ndarray, optional
         Array in which the result is stored, as passed by `__array_ufunc__`. It must
         have the shape of the result.
-
-    **kwargs : ignored
-        Additional keyword arguments are ignored. They exist for compatibility
-        with `numpy.ndarray.sum`.
 
     Returns
     -------
@@ -268,11 +278,11 @@ def _core_sum(
     return res
 
 
-def _core_sum_axes(
+cdef object _core_sum_axes(
     cnp.ndarray a,
     axis_tuple: Tuple[int, ...],
     keepdims: bool,
-) -> Union[Expr, np.ndarray]:
+):
     """Sum `a` over the normalized axes `axis_tuple`, see `_core_sum`."""
     if len(axis_tuple) == a.ndim:
         res = quicksum(a.flat)
