@@ -1,3 +1,9 @@
+import os
+from pathlib import Path
+
+import numpy as np
+import pytest
+
 from pyscipopt import LP
 from pyscipopt import SCIP_LPPARAM
 from pyscipopt import SCIP_BASESTAT
@@ -124,3 +130,31 @@ def test_getSides_range():
     assert lp.getSides(2) == ([3.0, 4.0], [13.0, 14.0])
     assert lp.getSides(1, 2) == ([2.0, 3.0], [12.0, 13.0])
     assert lp.getSides(3, 3) == ([4.0], [14.0])
+
+
+@pytest.mark.parametrize("convert", [str, os.fsencode, Path, lambda path: bytearray(os.fsencode(path))])
+def test_write_and_read_file(tmp_path, convert):
+    filename = tmp_path / "test.lp"
+    lp = LP()
+    lp.addCols([[], []], objs=[1.0, 2.0])
+    lp.addRow([(0, 1.0), (1, 1.0)], lhs=3.0)
+    lp.writeLP(convert(filename))
+
+    lp2 = LP()
+    lp2.readLP(convert(filename))
+    assert lp2.ncols() == 2
+    assert lp2.nrows() == 1
+    assert lp2.solve() == pytest.approx(3.0)
+
+
+def test_numpy_arrays():
+    lp = LP()
+    lp.addCols([[], []], np.array([1.0, 2.0]), np.array([0.0, 1.0]), np.array([1.0, 5.0]))
+    assert lp.getBounds() == ([0.0, 1.0], [1.0, 5.0])
+    lp.addRows([[(0, 1.0), (1, 1.0)], [(1, 1.0)]], np.array([3.0, 0.0]), np.array([9.0, 4.0]))
+    assert lp.getSides() == ([3.0, 0.0], [9.0, 4.0])
+    assert lp.solve() == pytest.approx(5.0)
+
+    # columns with entries take another path
+    lp.addCols([[(0, 1.0)], [(1, 1.0)]], np.ones(2), np.zeros(2), np.full(2, 7.0))
+    assert lp.getBounds(2) == ([0.0, 0.0], [7.0, 7.0])
