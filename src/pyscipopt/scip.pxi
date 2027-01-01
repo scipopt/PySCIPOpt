@@ -1046,6 +1046,10 @@ cdef class Variable(ExprLike):
     cdef Expr as_expr(self):
         return self._expr
 
+    cpdef double _evaluate(self, Solution sol) except *:
+        # adding 0.0 turns -0.0 into 0.0
+        return SCIPgetSolVal(sol.scip, sol.sol, self.scip_var) + 0.0
+
     def vtype(self):
         """
         Retrieve the variables type (BINARY, INTEGER, CONTINUOUS, or IMPLINT)

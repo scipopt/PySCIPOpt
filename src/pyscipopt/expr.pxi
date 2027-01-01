@@ -171,14 +171,12 @@ cdef class Term:
 
     cpdef double _evaluate(self, Solution sol) except *:
         cdef double res = 1.0
-        cdef SCIP* scip_ptr = sol.scip
-        cdef SCIP_SOL* sol_ptr = sol.sol
         cdef Py_ssize_t i, n = PyTuple_GET_SIZE(self.vartuple)
         cdef Variable var
 
         for i in range(n):
             var = <Variable>PyTuple_GET_ITEM(self.vartuple, i)
-            res *= SCIPgetSolVal(scip_ptr, sol_ptr, var.scip_var)
+            res *= var._evaluate(sol)
             if res == 0:  # early stop
                 return 0.0
         return res
@@ -312,7 +310,7 @@ cdef class ExprLike:
         return key in self.as_expr().terms
 
     def __add__(self, other, /):
-        return self.as_expr() + other
+        return _expr_add(self.as_expr(), other)
 
     def __radd__(self, other, /):
         return self + other
@@ -324,7 +322,7 @@ cdef class ExprLike:
         return (-self) + other
 
     def __mul__(self, other, /):
-        return self.as_expr() * other
+        return _expr_mul(self.as_expr(), other)
 
     def __rmul__(self, other, /):
         return self * other
@@ -408,19 +406,6 @@ cdef class Expr(ExprLike):
         if len(self.terms) == 0:
             self.terms[CONST] = 0.0
 
-    def __add__(self, other, /):
-        if isinstance(other, GenExpr):
-            return other + self
-        if not _is_expr_compatible(other):
-            return NotImplemented
-
-        if _is_number(other):
-            terms = self.terms.copy()
-            terms[CONST] = terms.get(CONST, 0.0) + <double>other
-            return Expr(terms)
-
-        return Expr(_to_dict(self, other, copy=True))
-
     def __iadd__(self, other, /):
         if not _is_expr_compatible(other):
             return NotImplemented
@@ -431,39 +416,6 @@ cdef class Expr(ExprLike):
             _to_dict(self, other, copy=False)
 
         return self
-
-    def __mul__(self, other, /):
-        if isinstance(other, GenExpr):
-            return other * self
-        if not _is_expr_compatible(other):
-            return NotImplemented
-
-        cdef dict res = {}
-        cdef Py_ssize_t pos1 = <Py_ssize_t>0, pos2 = <Py_ssize_t>0
-        cdef PyObject *k1_ptr = NULL
-        cdef PyObject *v1_ptr = NULL
-        cdef PyObject *k2_ptr = NULL
-        cdef PyObject *v2_ptr = NULL
-        cdef PyObject *old_v_ptr = NULL
-        cdef Term child
-        cdef double coef
-
-        if _is_number(other):
-            coef = <double>other
-            while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
-                res[<Term>k1_ptr] = <double>(<object>v1_ptr) * coef
-
-        elif isinstance(other, (Variable, Expr)):
-            while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
-                pos2 = <Py_ssize_t>0
-                while PyDict_Next((<ExprLike>other).as_expr().terms, &pos2, &k2_ptr, &v2_ptr):
-                    child = (<Term>k1_ptr) * (<Term>k2_ptr)
-                    coef = (<double>(<object>v1_ptr)) * (<double>(<object>v2_ptr))
-                    if (old_v_ptr := PyDict_GetItem(res, child)) != NULL:
-                        res[child] = <double>(<object>old_v_ptr) + coef
-                    else:
-                        res[child] = coef
-        return Expr(res)
 
     def __truediv__(self, other, /):
         if not _is_expr_compatible(other):
@@ -971,7 +923,7 @@ cdef class VarExpr(GenExpr):
         return expr
 
     cpdef double _evaluate(self, Solution sol) except *:
-        return (<ExprLike>self.children[0]).as_expr()._evaluate(sol)
+        return (<ExprLike>self.children[0])._evaluate(sol)
 
 
 # Pow Expressions
@@ -1285,7 +1237,9 @@ def cos(x):
 cdef inline object _to_const(object x):
     return Constant(<double>x) if _is_number(x) else x
 
+
 cdef object _vec_to_const = np.frompyfunc(_to_const, 1, 1)
+
 
 cdef inline object _wrap_ufunc(object x, object ufunc):
     """
@@ -1316,11 +1270,13 @@ cdef inline object _wrap_ufunc(object x, object ufunc):
         return res.view(MatrixGenExpr) if isinstance(res, np.ndarray) else res
     return ufunc(_to_const(x))
 
+
 cdef inline object _ensure_matrix(object arg):
     if type(arg) is np.ndarray:
         return arg.view(MatrixExpr)
     matrix = MatrixExpr if isinstance(arg, (Variable, Expr)) else MatrixGenExpr
     return np.array(arg, dtype=object).view(matrix)
+
 
 cdef dict _to_dict(
     expr: Union[Variable, Expr],
@@ -1349,18 +1305,53 @@ cdef dict _to_dict(
     return children
 
 
-cdef inline bint _is_number(object x):
-    if PyLong_Check(x) or PyFloat_Check(x):
-        return True
-    if cnp.PyArray_Check(x) or isinstance(x, (ExprLike, list, tuple)):
-        return False
-    return PyNumber_Check(x)
+cdef object _expr_add(Expr self, object other):
+    if not _is_expr_compatible(other):
+        if isinstance(other, GenExpr):
+            return other + self
+        return NotImplemented
 
-cdef inline bint _is_expr_compatible(object x):
-    return _is_number(x) or isinstance(x, (Variable, Expr))
+    if _is_number(other):
+        terms = self.terms.copy()
+        terms[CONST] = terms.get(CONST, 0.0) + <double>other
+        return Expr(terms)
 
-cdef inline bint _is_genexpr_compatible(object x):
-    return _is_expr_compatible(x) or isinstance(x, GenExpr)
+    return Expr(_to_dict(self, other, copy=True))
+
+
+cdef object _expr_mul(Expr self, object other):
+    if not _is_expr_compatible(other):
+        if isinstance(other, GenExpr):
+            return other * self
+        return NotImplemented
+
+    cdef dict res = {}
+    cdef Py_ssize_t pos1 = <Py_ssize_t>0, pos2 = <Py_ssize_t>0
+    cdef PyObject *k1_ptr = NULL
+    cdef PyObject *v1_ptr = NULL
+    cdef PyObject *k2_ptr = NULL
+    cdef PyObject *v2_ptr = NULL
+    cdef PyObject *old_v_ptr = NULL
+    cdef Term child
+    cdef double coef
+
+    if _is_number(other):
+        coef = <double>other
+        while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
+            res[<Term>k1_ptr] = <double>(<object>v1_ptr) * coef
+
+    elif isinstance(other, (Variable, Expr)):
+        while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
+            pos2 = <Py_ssize_t>0
+            while PyDict_Next((<ExprLike>other).as_expr().terms, &pos2, &k2_ptr, &v2_ptr):
+                child = (<Term>k1_ptr) * (<Term>k2_ptr)
+                coef = (<double>(<object>v1_ptr)) * (<double>(<object>v2_ptr))
+                if (old_v_ptr := PyDict_GetItem(res, child)) != NULL:
+                    res[child] = <double>(<object>old_v_ptr) + coef
+                else:
+                    res[child] = coef
+    return Expr(res)
+
 
 cdef object _expr_richcmp(
     ExprLike self,
@@ -1392,3 +1383,19 @@ cdef object _expr_richcmp(
         # the constant of other belongs to its own side
         cons._constant += other[CONST]
     return cons
+
+
+cdef inline bint _is_number(object x):
+    if PyLong_Check(x) or PyFloat_Check(x):
+        return True
+    if cnp.PyArray_Check(x) or isinstance(x, (ExprLike, list, tuple)):
+        return False
+    return PyNumber_Check(x)
+
+
+cdef inline bint _is_expr_compatible(object x):
+    return _is_number(x) or isinstance(x, (Variable, Expr))
+
+
+cdef inline bint _is_genexpr_compatible(object x):
+    return _is_expr_compatible(x) or isinstance(x, GenExpr)
