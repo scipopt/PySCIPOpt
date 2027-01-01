@@ -12,7 +12,7 @@
 - Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
 - Fixed `addMatrixCons()` ignoring the argument `enforce`
 - Fixed `structured_optimization_trace()` truncating the output file and leaking its handle when the context is rejected because a trace is already active
-- Fixed `addMatrixVar()` rejecting arrays for `lb`, `ub`, `vtype` etc. when `shape` is an integer, and creating integer variables for `vtype="IMPLINT"`
+- Fixed `addMatrixVar()` rejecting arrays when `shape` is an integer, and truncating `vtype` to its first letter
 ### Changed
 - `consdelete` is now also called for the original constraint, when the problem is freed
 ### Removed

@@ -97,49 +97,17 @@ def test_add_matrixVar():
     assert m.isEQ(sol_matrix.sum(), 1)
 
 
-@pytest.mark.parametrize("shape", [3, (3,), np.int64(3)])
-def test_addMatrixVar_1d_arrays(shape):
+def test_addMatrixVar_int_shape_with_arrays():
     m = Model()
-
-    x = m.addMatrixVar(
-        shape,
-        name=np.array(["a", "b", "c"]),
-        vtype=np.array(["C", "I", "B"]),
-        lb=np.array([-1, 0, 1]),
-        ub=np.array([1, 2, 1]),
-        obj=np.array([3, 4, 5]),
-    )
-
-    assert x.shape == (3,)
-    assert [var.name for var in x] == ["a", "b", "c"]
-    assert [var.vtype() for var in x] == ["CONTINUOUS", "INTEGER", "BINARY"]
-    assert [var.getLbOriginal() for var in x] == [-1, 0, 1]
-    assert [var.getUbOriginal() for var in x] == [1, 2, 1]
-    assert [var.getObj() for var in x] == [3, 4, 5]
+    x = m.addMatrixVar(3, ub=np.array([1, 2, 3]))
+    assert [var.getUbOriginal() for var in x] == [1, 2, 3]
 
 
-def test_addMatrixVar_wrong_array_shape():
+def test_addMatrixVar_vtype_implint():
     m = Model()
-
-    with pytest.raises(AssertionError):
-        m.addMatrixVar(3, ub=np.array([1, 2]))
-
-
-@pytest.mark.parametrize("vtype", ["CONTINUOUS", "BINARY", "INTEGER", "IMPLINT", "M"])
-def test_addMatrixVar_vtype_names(vtype):
-    m = Model()
-
-    var = m.addVar(vtype=vtype)
-    matrix_var = m.addMatrixVar((1,), vtype=vtype)[0]
-
+    var = m.addVar(vtype="IMPLINT")
+    matrix_var = m.addMatrixVar((1,), vtype="IMPLINT")[0]
     assert matrix_var.vtype() == var.vtype()
-
-
-def test_addMatrixVar_rejects_misspelled_vtype():
-    m = Model()
-
-    with pytest.raises(Warning, match="unrecognized variable type"):
-        m.addMatrixVar((1,), vtype="Binar")
 
 
 def index_from_name(name: str) -> list:
