@@ -145,7 +145,43 @@ def test_variable(noperators, vtype, logical, sense, vconss, nconss):
 @pytest.mark.parametrize("nconss", [1, 2, "all"])
 @pytest.mark.parametrize("vconss", [0, 1])
 @pytest.mark.parametrize("value", [False, True])
-@pytest.mark.parametrize("logical", ["xor", "and", "or"])
+@pytest.mark.parametrize("logical", ["and", "or"])
+@pytest.mark.parametrize("noperators", [2, 20, 51, 100])
+def test_fixed_resultant(noperators, logical, value, vconss, nconss):
+    if nconss == "all":
+        nconss = noperators
+    m = setModel("B", logical, noperators)
+    setConss(m, "B", vconss, nconss)
+    operators = getAllVarsByName(m, "v")
+    result = getVarByName(m, "r")
+
+    # AND and OR take a binary resultant, so fix it to the requested value.
+    m.addCons(result == int(value))
+    if logical == "and":
+        m.addConsAnd(operators, result)
+        evaluate = all
+    else:
+        m.addConsOr(operators, result)
+        evaluate = any
+    m.optimize()
+
+    # Both operators are monotone. The two extreme completions give all possible results.
+    fixed = [vconss] * nconss
+    free = noperators - nconss
+    possible = {evaluate(fixed + [bit] * free) for bit in (0, 1)}
+    if value not in possible:
+        assert m.getStatus() == "infeasible"
+        assert m.getNSols() == 0
+    else:
+        assert m.getStatus() == "optimal"
+        assert m.isEQ(m.getVal(result), value)
+        assert evaluate(round(m.getVal(v)) for v in operators) == value
+
+
+@pytest.mark.parametrize("nconss", [1, 2, "all"])
+@pytest.mark.parametrize("vconss", [0, 1])
+@pytest.mark.parametrize("value", [False, True])
+@pytest.mark.parametrize("logical", ["xor"])
 @pytest.mark.parametrize("noperators", [2, 20, 51, 100])
 @pytest.mark.parametrize("vtype", ["B"])
 def test_boolean(noperators, vtype, logical, value, vconss, nconss):
