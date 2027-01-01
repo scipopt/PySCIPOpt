@@ -1,6 +1,6 @@
 name: Check type stubs
 env:
-  version: 10.1.1
+  version: 11.0.0
 
 on:
   push:
