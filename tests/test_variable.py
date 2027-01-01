@@ -245,5 +245,7 @@ def test_constant_pow_stays_real_for_integral_exponents():
     assert (Constant(-2.0) ** 5).number == -32.0
     assert (Constant(-2.0) ** 10).number == 1024.0
     assert (Constant(-2.0) ** Constant(5.0)).number == -32.0
-    with pytest.raises(TypeError):
+    with pytest.raises(ValueError, match="math domain error"):
         Constant(-2.0) ** 2.5
+    with pytest.raises(ZeroDivisionError):
+        Constant(0.0) ** -1

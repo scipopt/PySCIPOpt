@@ -911,15 +911,7 @@ cdef class PowExpr(GenExpr):
 
     cpdef double _evaluate(self, Solution sol) except *:
         cdef double base = (<GenExpr>self.children[0])._evaluate(sol)
-        if base == 0.0 and self.expo < 0:
-            raise ZeroDivisionError("0.0 cannot be raised to a negative power")
-        elif base < 0.0 and self.expo != c_floor(self.expo):
-            raise ValueError("math domain error")
-
-        cdef double res = c_pow(base, self.expo)
-        if c_fabs(res) == INFINITY and c_fabs(base) != INFINITY and c_fabs(self.expo) != INFINITY:
-            raise OverflowError("math range error")
-        return res
+        return _expr_pow(base, self.expo)
 
     cdef PowExpr copy(self, bint copy=True):
         cdef PowExpr res = PowExpr.__new__(PowExpr)
@@ -1059,9 +1051,7 @@ cdef class Constant(GenExpr):
         return Constant(-self.number)
 
     def __pow__(self, other, mod=None, /):
-        # Builtin pow keeps negative bases with integral exponents real;
-        # Cython's double ** double would go through complex power.
-        return Constant(pow(self.number, _pow_exponent(other)))
+        return Constant(_expr_pow(self.number, _pow_exponent(other)))
 
     def __repr__(self) -> str:
         return str(self.number)
@@ -1332,6 +1322,18 @@ cdef object _expr_truediv(ExprLike self, object other):
     if _is_number(other):
         return 1.0 / other * self_expr
     return buildGenExprObj(self_expr) / other
+
+
+cdef inline double _expr_pow(double base, double expo) except *:
+    if base == 0.0 and expo < 0:
+        raise ZeroDivisionError("0.0 cannot be raised to a negative power")
+    elif base < 0.0 and expo != c_floor(expo):
+        raise ValueError("math domain error")
+
+    cdef double res = c_pow(base, expo)
+    if c_fabs(res) == INFINITY and c_fabs(base) != INFINITY and c_fabs(expo) != INFINITY:
+        raise OverflowError("math range error")
+    return res
 
 
 cdef inline double _pow_exponent(object other) except *:
