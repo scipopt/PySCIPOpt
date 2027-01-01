@@ -171,14 +171,12 @@ cdef class Term:
 
     cpdef double _evaluate(self, Solution sol) except *:
         cdef double res = 1.0
-        cdef SCIP* scip_ptr = sol.scip
-        cdef SCIP_SOL* sol_ptr = sol.sol
         cdef Py_ssize_t i, n = PyTuple_GET_SIZE(self.vartuple)
         cdef Variable var
 
         for i in range(n):
             var = <Variable>PyTuple_GET_ITEM(self.vartuple, i)
-            res *= SCIPgetSolVal(scip_ptr, sol_ptr, var.scip_var)
+            res *= var._evaluate(sol)
             if res == 0:  # early stop
                 return 0.0
         return res
@@ -188,7 +186,7 @@ CONST = Term()
 
 
 # helper function
-def buildGenExprObj(expr: Union[int, float, np.number, Expr, GenExpr]) -> GenExpr:
+def buildGenExprObj(expr: Union[int, float, np.number, ExprLike]) -> GenExpr:
     """helper function to generate an object of type GenExpr"""
     if not _is_genexpr_compatible(expr):
         raise TypeError(f"unsupported type {type(expr).__name__!s}")
@@ -196,12 +194,12 @@ def buildGenExprObj(expr: Union[int, float, np.number, Expr, GenExpr]) -> GenExp
     if _is_number(expr):
         return Constant(expr)
 
-    elif isinstance(expr, Expr):
+    elif isinstance(expr, (Variable, Expr)):
         # loop over terms and create a sumexpr with the sum of each term
         # each term is either a variable (which gets transformed into varexpr)
         # or a product of variables (which gets tranformed into a prod)
         sumexpr = SumExpr()
-        for vars, coef in expr.terms.items():
+        for vars, coef in (<ExprLike>expr).as_expr().terms.items():
             if len(vars) == 0:
                 sumexpr += coef
             elif len(vars) == 1:
@@ -229,7 +227,7 @@ cdef class ExprLike:
     ):
         if kwargs.get("out", None) is not None:
             raise TypeError(
-                f"{self.__class__.__name__} doesn't support the 'out' parameter in __array_ufunc__"
+                f"{self.__class__.__name__!s} doesn't support the 'out' parameter in __array_ufunc__"
             )
 
         if method == "__call__":
@@ -272,7 +270,7 @@ cdef class ExprLike:
             elif ufunc is np.equal:
                 return args[0] == args[1]
             elif ufunc is np.absolute:
-                return args[0].__abs__()
+                return abs(args[0])
             elif ufunc is np.exp:
                 return args[0].exp()
             elif ufunc is np.log:
@@ -286,6 +284,34 @@ cdef class ExprLike:
 
         return NotImplemented
 
+    def __getitem__(self, key) -> float:
+        if key is None:
+            raise TypeError("index must be a Term or Variable, got None")
+        if not isinstance(key, Term):
+            try:
+                key = Term(key)
+            except TypeError:
+                raise TypeError(
+                    f"index must be a Term or Variable, got {type(key).__name__}"
+                ) from None
+        return self.as_expr().terms.get(key, 0.0)
+
+    def __iter__(self):
+        return iter(self.as_expr().terms)
+
+    def __contains__(self, key) -> bool:
+        if key is None:
+            return False
+        if not isinstance(key, Term):
+            try:
+                key = Term(key)
+            except TypeError:
+                return False
+        return key in self.as_expr().terms
+
+    def __add__(self, other, /):
+        return _expr_add(self, other)
+
     def __radd__(self, other, /):
         return self + other
 
@@ -295,11 +321,33 @@ cdef class ExprLike:
     def __rsub__(self, other, /):
         return (-self) + other
 
+    def __mul__(self, other, /):
+        return _expr_mul(self, other)
+
     def __rmul__(self, other, /):
         return self * other
 
-    def __rtruediv__(self, other, /) -> GenExpr:
+    def __truediv__(self, other, /):
+        return _expr_truediv(self, other)
+
+    def __rtruediv__(self, other, /):
+        if not _is_genexpr_compatible(other):
+            return NotImplemented
         return buildGenExprObj(other) / self
+
+    def __pow__(self, other, mod=None, /):
+        return self.as_expr() ** other
+
+    def __rpow__(self, other, mod=None, /):
+        if not _is_number(other):
+            raise TypeError(
+                f"unsupported base type {type(other).__name__!r} for exponentiation"
+            )
+
+        cdef double base = <double>other
+        if base <= 0.0:
+            raise ValueError(f"Base of a**x must be positive, got {base:g}")
+        return (self * Constant(base).log()).exp()
 
     def __richcmp__(self, other, int op):
         return _expr_richcmp(self, other, op)
@@ -307,7 +355,7 @@ cdef class ExprLike:
     def __neg__(self, /) -> Union[Expr, GenExpr]:
         return self * -1.0
 
-    def __pos__(self, /) -> Union[Expr, GenExpr]:
+    def __pos__(self, /) -> ExprLike:
         return self.copy()
 
     def __abs__(self, /) -> AbsExpr:
@@ -328,10 +376,26 @@ cdef class ExprLike:
     def cos(self, /) -> CosExpr:
         return CosExpr(Operator.cos, buildGenExprObj(self))
 
-    cpdef double _evaluate(self, Solution sol) except *:
+    cpdef double degree(self) except? -1:
+        cdef Expr expr = self.as_expr()
+        cdef double deg = 0, res = 0
+        cdef Term t
+        for t in expr.terms:
+            deg = len(t)
+            if deg > res:
+                res = deg
+        return res
+
+    cdef Expr as_expr(self):
         raise NotImplementedError(
-            f"{self.__class__.__name__!s} need to implement _evaluate() method"
+            f"{self.__class__.__name__!s} need to implement as_expr() method"
         )
+
+    cdef void normalize(self):
+        self.as_expr().normalize()
+
+    cpdef double _evaluate(self, Solution sol) except *:
+        return self.as_expr()._evaluate(sol)
 
     cdef ExprLike copy(self, bint copy=True):
         raise NotImplementedError(
@@ -352,26 +416,7 @@ cdef class Expr(ExprLike):
         if len(self.terms) == 0:
             self.terms[CONST] = 0.0
 
-    def __getitem__(self, key):
-        if not isinstance(key, Term):
-            key = Term(key)
-        return self.terms.get(key, 0.0)
-
-    def __iter__(self):
-        return iter(self.terms)
-
-    def __add__(self, other):
-        if not _is_expr_compatible(other):
-            return NotImplemented
-
-        if _is_number(other):
-            terms = self.terms.copy()
-            terms[CONST] = terms.get(CONST, 0.0) + <double>other
-            return Expr(terms)
-
-        return Expr(_to_dict(self, other, copy=True))
-
-    def __iadd__(self, other):
+    def __iadd__(self, other, /):
         if not _is_expr_compatible(other):
             return NotImplemented
 
@@ -382,86 +427,28 @@ cdef class Expr(ExprLike):
 
         return self
 
-    def __mul__(self, other):
-        if not _is_expr_compatible(other):
-            return NotImplemented
+    def __pow__(self, other, mod=None, /):
+        if not (float(other).is_integer() and other >= 0):
+            return buildGenExprObj(self) ** other
 
-        cdef dict res = {}
-        cdef Py_ssize_t pos1 = <Py_ssize_t>0, pos2 = <Py_ssize_t>0
-        cdef PyObject *k1_ptr = NULL
-        cdef PyObject *v1_ptr = NULL
-        cdef PyObject *k2_ptr = NULL
-        cdef PyObject *v2_ptr = NULL
-        cdef PyObject *old_v_ptr = NULL
-        cdef Term child
-        cdef double coef
+        exp = int(other)
+        if exp == 0:
+            return 1
 
-        if _is_number(other):
-            coef = <double>other
-            while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
-                res[<Term>k1_ptr] = <double>(<object>v1_ptr) * coef
-
-        elif isinstance(other, Expr):
-            while PyDict_Next(self.terms, &pos1, &k1_ptr, &v1_ptr):
-                pos2 = <Py_ssize_t>0
-                while PyDict_Next(other.terms, &pos2, &k2_ptr, &v2_ptr):
-                    child = (<Term>k1_ptr) * (<Term>k2_ptr)
-                    coef = (<double>(<object>v1_ptr)) * (<double>(<object>v2_ptr))
-                    if (old_v_ptr := PyDict_GetItem(res, child)) != NULL:
-                        res[child] = <double>(<object>old_v_ptr) + coef
-                    else:
-                        res[child] = coef
-        return Expr(res)
-
-    def __truediv__(self, other):
-        if not _is_expr_compatible(other):
-            return NotImplemented
-
-        if _is_number(other):
-            return 1.0 / other * self
-        return buildGenExprObj(self) / other
-
-    def __rtruediv__(self, other, /) -> GenExpr:
-        if not _is_expr_compatible(other):
-            return NotImplemented
-        return super().__rtruediv__(other)
-
-    def __pow__(self, other, modulo):
-        if float(other).is_integer() and other >= 0:
-            exp = int(other)
-        else: # need to transform to GenExpr
-            return buildGenExprObj(self)**other
-
-        res = 1
-        for _ in range(exp):
+        cdef Expr res = self.copy()
+        for _ in range(1, exp):
             res *= self
         return res
-
-    def __rpow__(self, other):
-        """
-        Implements base**x as scip.exp(x * scip.log(base)).
-        Note: base must be positive.
-        """
-        if not _is_number(other):
-            raise TypeError(f"Unsupported base type {type(other)} for exponentiation.")
-
-        if (base := <double>other) <= 0.0:
-            raise ValueError("Base of a**x must be positive, as expression is reformulated to scip.exp(x * scip.log(a)); got %g" % base)
-        return (self * Constant(base).log()).exp()
-
-    def normalize(self):
-        '''remove terms with coefficient of 0'''
-        self.terms =  {t:c for (t,c) in self.terms.items() if c != 0.0}
 
     def __repr__(self) -> str:
         return 'Expr(%s)' % repr(self.terms)
 
-    def degree(self):
-        '''computes highest degree of terms'''
-        if len(self.terms) == 0:
-            return 0
-        else:
-            return max(len(v) for v in self.terms)
+    cdef Expr as_expr(self):
+        return self
+
+    cdef void normalize(self):
+        '''remove terms with coefficient of 0'''
+        self.terms =  {t:c for (t,c) in self.terms.items() if c != 0.0}
 
     cpdef double _evaluate(self, Solution sol) except *:
         cdef double res = 0
@@ -504,14 +491,14 @@ cdef class ExprCons:
         assert not (lhs is None and rhs is None)
         self.normalize()
 
-    def normalize(self):
+    cdef void normalize(self):
         '''move constant terms in expression to bounds'''
-        if isinstance(self.expr, Expr):
+        if isinstance(self.expr, (Variable, Expr)):
             c = self.expr[CONST]
             self._constant += c
             self.expr -= c
             assert self.expr[CONST] == 0.0
-            self.expr.normalize()
+            (<ExprLike>self.expr).normalize()
         else:
             assert isinstance(self.expr, GenExpr)
             return
@@ -608,7 +595,16 @@ cdef class GenExpr(ExprLike):
     def __init__(self): # do we need it
         ''' '''
 
-    def __add__(self, other):
+    def __getitem__(self, _):
+        raise TypeError(f"{self.__class__.__name__!s} cannot be indexed")
+
+    def __iter__(self):
+        raise TypeError(f"{self.__class__.__name__!s} cannot be iterated")
+
+    def __contains__(self, _):
+        raise TypeError(f"{self.__class__.__name__!s} cannot be used with 'in'")
+
+    def __add__(self, other, /):
         if not _is_genexpr_compatible(other):
             return NotImplemented
 
@@ -659,7 +655,7 @@ cdef class GenExpr(ExprLike):
     #        self.children.append(right)
     #    return self
 
-    def __mul__(self, other):
+    def __mul__(self, other, /):
         if not _is_genexpr_compatible(other):
             return NotImplemented
 
@@ -709,32 +705,8 @@ cdef class GenExpr(ExprLike):
     #        self.children.append(right)
     #    return self
 
-    def __pow__(self, other, modulo):
-        expo = buildGenExprObj(other)
-        if <type>Py_TYPE(expo) is not Constant:
-            raise NotImplementedError("exponents must be numbers")
-        if <type>Py_TYPE(self) is Constant:
-            return Constant(self.number**expo.number)
-        ans = PowExpr()
-        ans.children.append(self)
-        ans.expo = expo.number
-
-        return ans
-
-    def __rpow__(self, other):
-        """
-        Implements base**x as scip.exp(x * scip.log(base)). 
-        Note: base must be positive.
-        """
-        if not _is_number(other):
-            raise TypeError(f"Unsupported base type {type(other)} for exponentiation.")
-
-        if (base := <double>other) <= 0.0:
-            raise ValueError("Base of a**x must be positive, as expression is reformulated to scip.exp(x * scip.log(a)); got %g" % base)
-        return (self * Constant(base).log()).exp()
-
     #TODO: ipow, idiv, etc
-    def __truediv__(self,other):
+    def __truediv__(self,other, /):
         if not _is_genexpr_compatible(other):
             return NotImplemented
 
@@ -744,12 +716,14 @@ cdef class GenExpr(ExprLike):
             raise ZeroDivisionError("cannot divide by 0")
         return self * divisor**(-1)
 
-    def __rtruediv__(self, other, /) -> GenExpr:
-        if not _is_genexpr_compatible(other):
-            return NotImplemented
-        return super().__rtruediv__(other)
+    def __pow__(self, other, mod=None, /):
+        cdef double expo_num = _pow_exponent(other)
+        cdef PowExpr res = PowExpr()
+        res.children.append(self)
+        res.expo = expo_num
+        return res
 
-    def degree(self):
+    cpdef double degree(self) except? -1:
         '''Note: none of these expressions should be polynomial'''
         return INFINITY
 
@@ -772,6 +746,9 @@ cdef class GenExpr(ExprLike):
         raise NotImplementedError(
             f"{self.__class__.__name__!s} need to implement to_scip_expr() method"
         )
+
+    cdef void normalize(self):
+        ...
 
     cdef GenExpr copy(self, bint copy=True):
         cdef object cls = <type>Py_TYPE(self)
@@ -909,7 +886,7 @@ cdef class VarExpr(GenExpr):
         return expr
 
     cpdef double _evaluate(self, Solution sol) except *:
-        return (<Expr>self.children[0])._evaluate(sol)
+        return (<ExprLike>self.children[0])._evaluate(sol)
 
 
 # Pow Expressions
@@ -934,15 +911,7 @@ cdef class PowExpr(GenExpr):
 
     cpdef double _evaluate(self, Solution sol) except *:
         cdef double base = (<GenExpr>self.children[0])._evaluate(sol)
-        if base == 0.0 and self.expo < 0:
-            raise ZeroDivisionError("0.0 cannot be raised to a negative power")
-        elif base < 0.0 and self.expo != c_floor(self.expo):
-            raise ValueError("math domain error")
-
-        cdef double res = c_pow(base, self.expo)
-        if c_fabs(res) == INFINITY and c_fabs(base) != INFINITY and c_fabs(self.expo) != INFINITY:
-            raise OverflowError("math range error")
-        return res
+        return _expr_pow(base, self.expo)
 
     cdef PowExpr copy(self, bint copy=True):
         cdef PowExpr res = PowExpr.__new__(PowExpr)
@@ -954,7 +923,7 @@ cdef class PowExpr(GenExpr):
 
 cdef class UnaryExpr(GenExpr):
 
-    def __init__(self, op, expr: Union[Expr, GenExpr]):
+    def __init__(self, op, GenExpr expr not None):
         self._op = op
         self.children = [expr]
 
@@ -1081,6 +1050,9 @@ cdef class Constant(GenExpr):
     def __neg__(self, /) -> Constant:
         return Constant(-self.number)
 
+    def __pow__(self, other, mod=None, /):
+        return Constant(_expr_pow(self.number, _pow_exponent(other)))
+
     def __repr__(self) -> str:
         return str(self.number)
 
@@ -1106,7 +1078,7 @@ def exp(x):
 
     Parameters
     ----------
-    x : Expr, GenExpr, number, np.ndarray, list, or tuple
+    x : Variable, Expr, GenExpr, number, np.ndarray, list, or tuple
         - If x is a scalar expression or number, apply the exp function directly to it.
           And if it's a number, convert it to a Constant expression first.
         - If x is a vector (np.ndarray, list, or tuple), apply the exp function
@@ -1130,7 +1102,7 @@ def log(x):
 
     Parameters
     ----------
-    x : Expr, GenExpr, number, np.ndarray, list, or tuple
+    x : Variable, Expr, GenExpr, number, np.ndarray, list, or tuple
         - If x is a scalar expression or number, apply the log function directly to it.
           And if it's a number, convert it to a Constant expression first.
         - If x is a vector (np.ndarray, list, or tuple), apply the log function
@@ -1154,7 +1126,7 @@ def sqrt(x):
 
     Parameters
     ----------
-    x : Expr, GenExpr, number, np.ndarray, list, or tuple
+    x : Variable, Expr, GenExpr, number, np.ndarray, list, or tuple
         - If x is a scalar expression or number, apply the sqrt function directly to it.
           And if it's a number, convert it to a Constant expression first.
         - If x is a vector (np.ndarray, list, or tuple), apply the sqrt function
@@ -1178,7 +1150,7 @@ def sin(x):
 
     Parameters
     ----------
-    x : Expr, GenExpr, number, np.ndarray, list, or tuple
+    x : Variable, Expr, GenExpr, number, np.ndarray, list, or tuple
         - If x is a scalar expression or number, apply the sin function directly to it.
           And if it's a number, convert it to a Constant expression first.
         - If x is a vector (np.ndarray, list, or tuple), apply the sin function
@@ -1202,7 +1174,7 @@ def cos(x):
 
     Parameters
     ----------
-    x : Expr, GenExpr, number, np.ndarray, list, or tuple
+    x : Variable, Expr, GenExpr, number, np.ndarray, list, or tuple
         - If x is a scalar expression or number, apply the cos function directly to it.
           And if it's a number, convert it to a Constant expression first.
         - If x is a vector (np.ndarray, list, or tuple), apply the cos function
@@ -1223,7 +1195,9 @@ def cos(x):
 cdef inline object _to_const(object x):
     return Constant(<double>x) if _is_number(x) else x
 
+
 cdef object _vec_to_const = np.frompyfunc(_to_const, 1, 1)
+
 
 cdef inline object _wrap_ufunc(object x, object ufunc):
     """
@@ -1231,7 +1205,7 @@ cdef inline object _wrap_ufunc(object x, object ufunc):
 
     Parameters
     ----------
-    x : Expr, GenExpr, number, np.ndarray, list, or tuple
+    x : Variable, Expr, GenExpr, number, np.ndarray, list, or tuple
         - If x is a scalar expression or number, apply the ufunc directly to it. And if
           it's a number, convert it to a Constant expression first.
         - If x is a vector (np.ndarray, list, or tuple), apply the ufunc element-wise
@@ -1254,14 +1228,22 @@ cdef inline object _wrap_ufunc(object x, object ufunc):
         return res.view(MatrixGenExpr) if isinstance(res, np.ndarray) else res
     return ufunc(_to_const(x))
 
+
 cdef inline object _ensure_matrix(object arg):
     if type(arg) is np.ndarray:
         return arg.view(MatrixExpr)
-    matrix = MatrixExpr if isinstance(arg, Expr) else MatrixGenExpr
+    matrix = MatrixExpr if isinstance(arg, (Variable, Expr)) else MatrixGenExpr
     return np.array(arg, dtype=object).view(matrix)
 
-cdef dict _to_dict(Expr expr, Expr other, bool copy = True):
-    cdef dict children = expr.terms.copy() if copy else expr.terms
+
+cdef dict _to_dict(
+    expr: Union[Variable, Expr],
+    other: Union[Variable, Expr],
+    bool copy = True,
+):
+    cdef Expr _expr = (<ExprLike>expr).as_expr()
+    cdef Expr _other = (<ExprLike>other).as_expr()
+    cdef dict children = _expr.terms.copy() if copy else _expr.terms
     cdef Py_ssize_t pos = <Py_ssize_t>0
     cdef PyObject* k_ptr = NULL
     cdef PyObject* v_ptr = NULL
@@ -1269,7 +1251,7 @@ cdef dict _to_dict(Expr expr, Expr other, bool copy = True):
     cdef double other_v
     cdef object k_obj
 
-    while PyDict_Next(other.terms, &pos, &k_ptr, &v_ptr):
+    while PyDict_Next(_other.terms, &pos, &k_ptr, &v_ptr):
         other_v = <double>(<object>v_ptr)
         k_obj = <object>k_ptr
         old_v_ptr = PyDict_GetItem(children, k_obj)
@@ -1281,22 +1263,92 @@ cdef dict _to_dict(Expr expr, Expr other, bool copy = True):
     return children
 
 
-cdef inline bint _is_number(object x):
-    if PyLong_Check(x) or PyFloat_Check(x):
-        return True
-    if cnp.PyArray_Check(x) or isinstance(x, (ExprLike, list, tuple)):
-        return False
-    return PyNumber_Check(x)
+cdef object _expr_add(ExprLike self, object other):
+    if not _is_expr_compatible(other):
+        if isinstance(other, GenExpr):
+            return other + self
+        return NotImplemented
 
-cdef inline bint _is_expr_compatible(object x):
-    return _is_number(x) or isinstance(x, Expr)
+    cdef Expr self_expr = self.as_expr()
+    if _is_number(other):
+        terms = self_expr.terms.copy()
+        terms[CONST] = terms.get(CONST, 0.0) + <double>other
+        return Expr(terms)
 
-cdef inline bint _is_genexpr_compatible(object x):
-    return _is_expr_compatible(x) or isinstance(x, GenExpr)
+    return Expr(_to_dict(self_expr, other, copy=True))
+
+
+cdef object _expr_mul(ExprLike self, object other):
+    if not _is_expr_compatible(other):
+        if isinstance(other, GenExpr):
+            return other * self
+        return NotImplemented
+
+    cdef Expr self_expr = self.as_expr()
+    cdef dict other_terms, res = {}
+    cdef Py_ssize_t pos1 = <Py_ssize_t>0, pos2 = <Py_ssize_t>0
+    cdef PyObject *k1_ptr = NULL
+    cdef PyObject *v1_ptr = NULL
+    cdef PyObject *k2_ptr = NULL
+    cdef PyObject *v2_ptr = NULL
+    cdef PyObject *old_v_ptr = NULL
+    cdef Term child
+    cdef double coef
+
+    if _is_number(other):
+        coef = <double>other
+        while PyDict_Next(self_expr.terms, &pos1, &k1_ptr, &v1_ptr):
+            res[<Term>k1_ptr] = <double>(<object>v1_ptr) * coef
+
+    elif isinstance(other, (Variable, Expr)):
+        other_terms = (<ExprLike>other).as_expr().terms
+        while PyDict_Next(self_expr.terms, &pos1, &k1_ptr, &v1_ptr):
+            pos2 = <Py_ssize_t>0
+            while PyDict_Next(other_terms, &pos2, &k2_ptr, &v2_ptr):
+                child = (<Term>k1_ptr) * (<Term>k2_ptr)
+                coef = (<double>(<object>v1_ptr)) * (<double>(<object>v2_ptr))
+                if (old_v_ptr := PyDict_GetItem(res, child)) != NULL:
+                    res[child] = <double>(<object>old_v_ptr) + coef
+                else:
+                    res[child] = coef
+    return Expr(res)
+
+
+cdef object _expr_truediv(ExprLike self, object other):
+    if not _is_expr_compatible(other):
+        return NotImplemented
+
+    cdef Expr self_expr = self.as_expr()
+    if _is_number(other):
+        return 1.0 / other * self_expr
+    return buildGenExprObj(self_expr) / other
+
+
+cdef inline double _expr_pow(double base, double expo) except *:
+    if base == 0.0 and expo < 0:
+        raise ZeroDivisionError("0.0 cannot be raised to a negative power")
+    elif base < 0.0 and expo != c_floor(expo):
+        raise ValueError("math domain error")
+
+    cdef double res = c_pow(base, expo)
+    if c_fabs(res) == INFINITY and c_fabs(base) != INFINITY and c_fabs(expo) != INFINITY:
+        raise OverflowError("math range error")
+    return res
+
+
+cdef inline double _pow_exponent(object other) except *:
+    if _is_number(other):
+        return <double>other
+    elif isinstance(other, Constant):
+        return (<Constant>other).number
+    elif _is_genexpr_compatible(other):
+        raise NotImplementedError("exponents must be numbers")
+    raise TypeError(f"unsupported type {type(other).__name__!s}")
+
 
 cdef object _expr_richcmp(
     ExprLike self,
-    other: Union[int, float, np.number, Expr, GenExpr],
+    other: Union[int, float, np.number, ExprLike],
     int op,
 ):
     if isinstance(other, np.ndarray):
@@ -1324,3 +1376,19 @@ cdef object _expr_richcmp(
         # the constant of other belongs to its own side
         cons._constant += other[CONST]
     return cons
+
+
+cdef inline bint _is_number(object x):
+    if PyLong_Check(x) or PyFloat_Check(x):
+        return True
+    if cnp.PyArray_Check(x) or isinstance(x, (ExprLike, list, tuple)):
+        return False
+    return PyNumber_Check(x)
+
+
+cdef inline bint _is_expr_compatible(object x):
+    return _is_number(x) or isinstance(x, (Variable, Expr))
+
+
+cdef inline bint _is_genexpr_compatible(object x):
+    return _is_expr_compatible(x) or isinstance(x, GenExpr)

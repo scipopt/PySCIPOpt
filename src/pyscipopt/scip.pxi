@@ -567,12 +567,12 @@ cdef class Solution:
 
     def __getitem__(
         self,
-        expr: Union[Expr, GenExpr, MatrixExpr],
+        expr: Union[ExprLike, MatrixExprLike],
     ) -> Union[float, np.ndarray]:
-        if not isinstance(expr, (Expr, GenExpr, MatrixExpr)):
+        if not isinstance(expr, (ExprLike, MatrixExprLike)):
             raise TypeError(
-                "Argument 'expr' has incorrect type, expected 'Expr', 'GenExpr', or "
-                f"'MatrixExpr', got {type(expr).__name__!r}"
+                "Argument 'expr' has incorrect type, expected 'Variable', 'Expr', "
+                f"'GenExpr', 'MatrixVariable', or 'MatrixExpr', got {type(expr).__name__!r}"
             )
 
         self._checkStage("SCIPgetSolVal")
@@ -990,17 +990,22 @@ cdef class Node:
         return (self.__class__ == other.__class__
                 and self.scip_node == (<Node>other).scip_node)
 
-cdef class Variable(Expr):
-    """Is a linear expression and has SCIP_VAR*"""
+cdef class Variable(ExprLike):
+
+    def __init__(self, *_):
+        raise TypeError(
+            "cannot create 'Variable' instances directly, "
+            "use Model.addVar() instead"
+        )
 
     @staticmethod
-    cdef create(SCIP_VAR* scipvar):
+    cdef create(SCIP_VAR* scip_var):
         """
         Main method for creating a Variable class. Is used instead of __init__.
 
         Parameters
         ----------
-        scipvar : SCIP_VAR*
+        scip_var : SCIP_VAR*
             A pointer to the SCIP_VAR
 
         Returns
@@ -1009,11 +1014,14 @@ cdef class Variable(Expr):
             The Python representative of the SCIP_VAR
 
         """
-        if scipvar == NULL:
+        if scip_var == NULL:
             raise Warning("cannot create Variable with SCIP_VAR* == NULL")
-        var = ExactVariable() if SCIPvarIsExact(scipvar) else Variable()
-        var.scip_var = scipvar
-        Expr.__init__(var, {Term(var) : 1.0})
+        cdef type var_type = ExactVariable if SCIPvarIsExact(scip_var) else Variable
+        cdef Variable var = var_type.__new__(var_type)
+        cdef Expr expr = Expr.__new__(Expr)
+        var.scip_var = scip_var
+        expr.terms = {Term(var): 1.0}
+        var._expr = expr
         return var
 
     @property
@@ -1021,10 +1029,6 @@ cdef class Variable(Expr):
         if self.scip_var == NULL:
             return ""
         return bytes(SCIPvarGetName(self.scip_var)).decode("utf-8")
-
-    def __iadd__(self, other):
-        # Expr.__iadd__ updates its terms in place, which would change the variable
-        return self + other
 
     cdef Variable copy(self, bint copy=True):
         return self
@@ -1034,6 +1038,13 @@ cdef class Variable(Expr):
 
     def __repr__(self):
         return self.name
+
+    cdef Expr as_expr(self):
+        return self._expr
+
+    cpdef double _evaluate(self, Solution sol) except *:
+        # adding 0.0 turns -0.0 into 0.0
+        return SCIPgetSolVal(sol.scip, sol.sol, self.scip_var) + 0.0
 
     def vtype(self):
         """
@@ -1448,7 +1459,7 @@ cdef class Variable(Expr):
         """
         return SCIPvarGetNBranchingsCurrentRun(self.scip_var, branchdir)
 
-class MatrixVariable(MatrixExpr):
+class MatrixVariable(MatrixExprLike):
 
     def vtype(self):
         """

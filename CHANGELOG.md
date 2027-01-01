@@ -11,6 +11,8 @@
 - Fixed the recipe `get_infeasible_constraints()` missing infeasibilities when constraints have the same name
 - Fixed `sum()` and `mean()` of a `MatrixExpr` silently ignoring the NumPy arguments `initial`, `where` and `out`
 ### Changed
+- Refactored the inheritance hierarchy of `Variable` from `Expr` to the base interface `ExprLike`
+- Refactored the inheritance hierarchy of `MatrixVariable` and `MatrixGenExpr` from `MatrixExpr` to the base interface `MatrixExprLike`
 - `consdelete` is now also called for the original constraint, when the problem is freed
 ### Removed
 
