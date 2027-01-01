@@ -2423,11 +2423,9 @@ def readStatistics(filename):
         Statistics
 
         """
-        cdef int i
-
         result = {}
-        file = open(filename)
-        data = file.readlines()
+        with open(filename) as file:
+            data = file.readlines()
 
         if "optimal solution found" in data[0]:
             result["status"] = "optimal"
@@ -2440,27 +2438,32 @@ def readStatistics(filename):
         else:
             raise "readStatistics can only be called if the problem was solved"
 
+        problem_stats = ("Problem name", "Variables", "Implied int vars", "Constraints")
         available_stats = ["Total Time", "solving", "presolving", "reading", "copying",
-                "Problem name", "Variables", "Constraints", "number of runs",
-                "nodes", "Solutions found"]
+                "number of runs", "nodes", "Solutions found"]
 
         if result["status"] in ["optimal", "user_interrupt"]:
             available_stats.extend(["First Solution", "Primal Bound", "Dual Bound", "Gap", "primal-dual"])
 
-        seen_cons = 0
-        for i, line in enumerate(data):
-            if line == "\n":
-                continue
+        # The rows in a problem section vary between SCIP versions.
+        sections = {"Original Problem": "", "Presolved Problem": "Presolved "}
+        prefix = None
+        for line in data:
+            stat_name, _, relevant_value = line.partition(":")
+            stat_name = stat_name.strip()
+            if not line[0].isspace():
+                prefix = sections.get(stat_name)
 
-            split_line = line.split(":")
-            split_line[1] = split_line[1][:-1] # removing \n
-            stat_name = split_line[0].strip()
+            if prefix is not None and stat_name in problem_stats:
+                relevant_value = relevant_value.strip()
+                if stat_name == "Problem name":
+                    result[prefix + stat_name] = relevant_value
+                    continue
 
-            if seen_cons == 2 and stat_name == "Constraints":
-                continue
-
-            if stat_name in available_stats:
-                relevant_value = split_line[1].strip()
+                if stat_name == "Implied int vars":
+                    # Newer SCIP versions report this count separately.
+                    result[prefix + "Variables"]["implicit"] = int(relevant_value.split()[0])
+                    continue
 
                 if stat_name == "Variables":
                     relevant_value = relevant_value[:-1] # removing ")"
@@ -2473,37 +2476,24 @@ def readStatistics(filename):
                         split_result = var_type.strip().split(" ")
                         var_stats[split_result[1]] = int(split_result[0])
 
-                    if "Original" in data[i-2]:
-                        result["Variables"] = var_stats
-                    else:
-                        result["Presolved Variables"] = var_stats
-
+                    result[prefix + stat_name] = var_stats
                     continue
 
                 if stat_name == "Constraints":
-                    seen_cons += 1
                     con_stats = {}
                     split_con = relevant_value.split(",")
                     for con_type in split_con:
                         split_result = con_type.strip().split(" ")
                         con_stats[split_result[1]] = int(split_result[0])
 
-                    if "Original" in data[i-3]:
-                        result["Constraints"] = con_stats
-                    else:
-                        result["Presolved Constraints"] = con_stats
+                    result[prefix + stat_name] = con_stats
                     continue
 
-                relevant_value = relevant_value.split(" ")[0]
-                if stat_name == "Problem name":
-                    if "Original" in data[i-1]:
-                        result["Problem name"] = relevant_value
-                    else:
-                        result["Presolved Problem name"] = relevant_value
-                    continue
+            if stat_name in available_stats:
+                relevant_value = relevant_value.strip().split(" ")[0]
 
                 if stat_name == "Gap":
-                    relevant_value = relevant_value[:-1] # removing %
+                    relevant_value = relevant_value.rstrip("%")
 
                 try:
                     result[stat_name] = float(relevant_value)

@@ -1,5 +1,6 @@
 import itertools
 import os
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -369,30 +370,38 @@ def test_setLogFile_none():
     assert os.path.getsize(log_file_name) == 0
     os.remove(log_file_name)
    
-def test_locale():
-    on_release = os.getenv('RELEASE') is not None
-    if on_release:
-        pytest.skip("Skip this test on release builds")
-
+def test_locale(tmp_path):
     import locale
 
-    m = Model()
-    m.addVar(lb=1.1)
-    
+    previous = locale.setlocale(locale.LC_NUMERIC)
     try:
-        locale.setlocale(locale.LC_NUMERIC, "pt_PT")
+        numeric = locale.setlocale(locale.LC_NUMERIC, "pt_PT")
+    except locale.Error:
+        pytest.skip("pt_PT locale is not available")
+
+    try:
         assert locale.str(1.1) == "1,1"
-    
-        m.writeProblem("model.cip")
+        m = Model()
+        m.addVar(lb=1.1)
+        path = tmp_path / "model.cip"
+        m.writeProblem(path)
+        assert locale.setlocale(locale.LC_NUMERIC) == numeric
+        text = path.read_text()
+        assert "1.1" in text
+        assert "1,1" not in text
 
-        with open("model.cip") as file:
-            assert "1,1" not in file.read()
-            
-        m.readProblem(os.path.join("tests", "data", "test_locale.cip"))
+        m.readProblem(Path(__file__).parent / "data" / "test_locale.cip")
+        assert locale.setlocale(locale.LC_NUMERIC) == numeric
+        with pytest.raises(OSError):
+            m.writeProblem(tmp_path / "missing" / "model.cip")
+        assert locale.setlocale(locale.LC_NUMERIC) == numeric
 
-        locale.setlocale(locale.LC_NUMERIC,"")
-    except Exception:
-        pytest.skip("pt_PT locale was not found. It might need to be installed.")    
+        with pytest.raises(OSError):
+            m.readProblem(tmp_path / "missing.cip")
+        assert locale.setlocale(locale.LC_NUMERIC) == numeric
+    finally:
+        locale.setlocale(locale.LC_NUMERIC, previous)
+
 
 def test_version_external_codes():
      scip = Model()
