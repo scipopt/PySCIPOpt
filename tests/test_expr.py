@@ -13,6 +13,7 @@ from pyscipopt.scip import (
     MatrixGenExpr,
     ProdExpr,
     Term,
+    Variable,
 )
 
 
@@ -663,6 +664,30 @@ def test_Expr_iadd_Expr():
     e1 += e2
     assert str(e1) == "Expr({Term(x): -1.0, Term(): 0.0, Term(y): 1.0})"
     assert str(e2) == "Expr({Term(y): 1.0, Term(): -1.0})"
+
+
+def test_Variable_iadd():
+    m = Model()
+    m.hideOutput()
+    x = m.addVar(name="x", ub=1)
+    y = m.addVar(name="y", ub=5)
+
+    for other in (y, 2 * y, 3, sqrt(y)):
+        e = x
+        e += other
+        assert str(e) == str(x + other)
+        assert not isinstance(e, Variable)
+        # Variable no longer is an Expr: its shared view still has one term
+        assert x[x] == 1.0
+        assert x[y] == 0.0
+
+    obj = x
+    obj += 2 * y
+    m.setObjective(obj, "maximize")
+    m.optimize()
+    assert m.isEQ(m.getVal(x), 1)
+    assert m.isEQ(m.getVal(y), 5)
+    assert m.isEQ(m.getObjVal(), 11)
 
 
 def test_pos():

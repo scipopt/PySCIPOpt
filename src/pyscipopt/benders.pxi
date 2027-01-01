@@ -1,7 +1,7 @@
 ##@file benders.pxi
 #@brief Base class of the Benders decomposition Plugin
 cdef class Benders:
-    cdef public Model model
+    cdef public BaseModel model
     cdef public str name
     cdef SCIP_BENDERS* _benders
 
@@ -67,9 +67,6 @@ cdef Variable getPyVar(SCIP_VAR* var):
     vardata = SCIPvarGetData(var)
     return <Variable>vardata
 
-
-cdef SCIP_RETCODE PyBendersCopy (SCIP* scip, SCIP_BENDERS* benders, SCIP_Bool threadsafe) noexcept with gil:
-    return SCIP_OKAY
 
 cdef SCIP_RETCODE PyBendersFree (SCIP* scip, SCIP_BENDERS* benders) noexcept with gil:
     cdef SCIP_BENDERSDATA* bendersdata
