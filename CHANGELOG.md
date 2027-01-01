@@ -14,6 +14,7 @@
 - Fixed `structured_optimization_trace()` truncating the output file and leaking its handle when the context is rejected because a trace is already active
 ### Changed
 - `consdelete` is now also called for the original constraint, when the problem is freed
+- Convet `(ExprLike|MatrixExpr)._evaluate` from a public method to inner Cython funciton
 ### Removed
 
 ## 6.4.0 - 2026.12.24
