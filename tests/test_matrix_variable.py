@@ -97,6 +97,19 @@ def test_add_matrixVar():
     assert m.isEQ(sol_matrix.sum(), 1)
 
 
+def test_addMatrixVar_int_shape_with_arrays():
+    m = Model()
+    x = m.addMatrixVar(3, ub=np.array([1, 2, 3]))
+    assert [var.getUbOriginal() for var in x] == [1, 2, 3]
+
+
+def test_addMatrixVar_vtype_implint():
+    m = Model()
+    var = m.addVar(vtype="IMPLINT")
+    matrix_var = m.addMatrixVar((1,), vtype="IMPLINT")[0]
+    assert matrix_var.vtype() == var.vtype()
+
+
 def index_from_name(name: str) -> list:
     name = name[2:]
     return list(map(int, name.split("_")))

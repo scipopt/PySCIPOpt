@@ -6543,6 +6543,9 @@ cdef class Model(BaseModel):
         """
         # assert has_numpy, "Numpy is not installed. Please install numpy to use matrix variables."
 
+        matrix_variable = np.empty(shape, dtype=object)
+        shape = matrix_variable.shape  # always a tuple, so it can be compared with the shape of arrays
+
         if isinstance(name, np.ndarray):
             assert name.shape == shape
         if isinstance(vtype, np.ndarray):
@@ -6558,13 +6561,6 @@ cdef class Model(BaseModel):
         if isinstance(pricedVarScore, np.ndarray):
             assert pricedVarScore.shape == shape
 
-        if isinstance(shape, int):
-            ndim = 1
-        else:
-            ndim = len(shape)
-
-        matrix_variable = np.empty(shape, dtype=object)
-
         if isinstance(name, str):
             matrix_names = np.full(shape, name, dtype=object)
             if name != "":
@@ -6574,7 +6570,7 @@ cdef class Model(BaseModel):
             matrix_names = name
 
         if not isinstance(vtype, np.ndarray):
-            matrix_vtypes = np.full(shape, vtype, dtype=str)
+            matrix_vtypes = np.full(shape, vtype, dtype=object)
         else:
             matrix_vtypes = vtype
 
