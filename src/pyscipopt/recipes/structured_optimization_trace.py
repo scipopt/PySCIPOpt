@@ -92,6 +92,13 @@ class _StructuredOptimizationTrace:
         self._handler = None
 
     def __enter__(self):
+        if self.model.data is not None:
+            handler = self.model.data.get(_TRACE_HANDLER_KEY)
+            if handler is not None and handler.trace is not None:
+                raise RuntimeError(
+                    "structured optimization trace is already active for this model"
+                )
+
         if self.path is not None:
             self._fh = open(self.path, "w", encoding="utf-8")
 
