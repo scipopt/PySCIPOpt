@@ -214,3 +214,25 @@ def test_iadd_rebinds_variable_without_mutating_it(model):
     # Removing Variable.__iadd__ keeps += a rebinding operation: x unchanged.
     assert x[x] == 1.0
     assert x[y] == 0.0
+
+
+def test_pow_zero_and_one(model):
+    _, x, y = model
+    # Integer powers of Variable/Expr stay in the polynomial path.
+    assert x ** 0 == 1 and type(x ** 0) is int
+    assert (x + y) ** 0 == 1 and type((x + y) ** 0) is int
+    # x ** 1 and expr ** 1 must return independent Expr copies.
+    x1 = x ** 1
+    expr = x + y
+    e1 = expr ** 1
+    assert type(x1) is Expr and type(e1) is Expr
+    assert x1 is not x and e1 is not expr
+    assert e1[x] == 1.0 and e1[y] == 1.0
+    x1 += y
+    assert x[x] == 1.0 and x[y] == 0.0
+    e1 += y
+    assert expr[x] == 1.0 and expr[y] == 1.0
+    assert e1[x] == 1.0 and e1[y] == 2.0
+    # General integer powers are unchanged.
+    assert ((x + y) ** 2).terms == (x * x + 2 * x * y + y * y).terms
+    assert type((x + 1) ** 3) is Expr
