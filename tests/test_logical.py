@@ -99,31 +99,6 @@ def main_variable(model, logical, sense="min"):
         return False
 
 
-def main_boolean(model, logical, value=False):
-    """r is the BOOLEAN rhs (NOT a variable!)
-    v are BINARY operators
-    cf. http://scip.zib.de/doc-5.0.1/html/cons__xor_8h.php"""
-    try:
-        r = value
-        vs = getAllVarsByName(model, "v")
-        # addConsXor method (And/Or: TBI) ###
-        method_name = "addCons%s" % logical.capitalize()
-        try:
-            _model_addConsLogical = getattr(model, method_name)
-            _model_addConsLogical(vs, r)
-        except AttributeError as e:
-            raise AttributeError("%s not implemented" % method_name)
-        model.optimize()
-        assert model.getStatus() == "optimal"
-        if verbose:
-            printOutput(model)
-        return True
-    except Exception as e:
-        if verbose:
-            print("%s: %s" % (e.__class__.__name__, e))
-        return False
-
-
 # TEST FUNCTIONS
 @pytest.mark.parametrize("nconss", [1, 2, "all"])
 @pytest.mark.parametrize("vconss", [0, 1])
@@ -153,11 +128,20 @@ def test_boolean(noperators, vtype, logical, value, vconss, nconss):
         nconss = noperators
     if vtype in ["I", "C"]:
         pytest.skip("unsupported vtype \"%s\" may raise errors or unexpected results" % vtype)
-    if logical in ["and", "or"]:
-        pytest.skip("unsupported logical: %s" % vtype)
-    if logical == "xor" and nconss == noperators and noperators % 2 & vconss != value:
-        pytest.xfail("addConsXor cannot be %s if an %s number of variables are all constraint to %s" % (value, noperators, vconss))
+    if logical != "xor":
+        pytest.skip("unsupported logical: %s" % logical)
+
     m = setModel(vtype, logical, noperators)
     setConss(m, vtype, vconss, nconss)
-    success = main_boolean(m, logical, value)
-    assert(success), "Test is not successful"
+    operators = getAllVarsByName(m, "v")
+    m.addConsXor(operators, value)
+    m.optimize()
+
+    # A single free operand can satisfy either parity.
+    fixed_parity = (nconss * vconss) % 2
+    if nconss == noperators and fixed_parity != value:
+        assert m.getStatus() == "infeasible"
+        assert m.getNSols() == 0
+    else:
+        assert m.getStatus() == "optimal"
+        assert sum(round(m.getVal(v)) for v in operators) % 2 == value
