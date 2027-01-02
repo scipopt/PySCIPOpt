@@ -4,6 +4,7 @@ import weakref
 import pytest
 
 from pyscipopt import Model, Heur, SCIP_RESULT, SCIP_PARAMSETTING, SCIP_HEURTIMING, SCIP_LPSOLSTAT
+from pyscipopt.scip import is_memory_freed
 from test_memory import is_optimized_mode
 
 from helpers.utils import random_mip_1
@@ -107,8 +108,7 @@ def test_heur():
     assert round(sol[y]) == 0.0
 
 def test_heur_memory():
-    if is_optimized_mode():
-       pytest.skip()
+    check_scip_memory = not is_optimized_mode()
 
     def inner():
         s = Model()
@@ -121,7 +121,8 @@ def test_heur_memory():
     with pytest.raises(ReferenceError):
         heur_prox.name
 
-    assert is_memory_freed()
+    if check_scip_memory:
+        assert is_memory_freed()
 
 def test_simple_round_heur():
     # create solver instance

@@ -3,6 +3,8 @@
 ## Unreleased
 ### Added
 ### Fixed
+- Fixed `readStatistics()` to handle separate implied integer counts and preserve all digits of a gap followed by a space and a percent sign.
+- Fixed numeric locale restoration after reading or writing problems and writing statistics, including on Windows.
 - Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
 - Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions
 - Fixed segfault when a model with a constraint handler is solved repeatedly

@@ -1,6 +1,21 @@
 ##@file basemodel.pxi
 #@brief Methods shared by Model and ExactModel
 
+from contextlib import contextmanager as _contextmanager
+
+
+@_contextmanager
+def _c_numeric_locale():
+    # Use the exact locale string. A normalized (language, encoding) pair
+    # from getlocale() may not be accepted by setlocale() on Windows.
+    previous = locale.setlocale(locale.LC_NUMERIC)
+    locale.setlocale(locale.LC_NUMERIC, "C")
+    try:
+        yield
+    finally:
+        locale.setlocale(locale.LC_NUMERIC, previous)
+
+
 cdef class BaseModel:
     """Methods shared by Model and ExactModel. Not meant to be used directly; create a Model."""
 
@@ -1000,32 +1015,28 @@ cdef class BaseModel:
             indicates whether a success message should be printed
 
         """
-        user_locale = locale.getlocale(category=locale.LC_NUMERIC)
-        locale.setlocale(locale.LC_NUMERIC, "C")
+        with _c_numeric_locale():
+            if filename:
+                str_absfile = abspath(filename)
+                absfile = str_conversion(str_absfile)
+                fn, ext = splitext(absfile)
+                if len(ext) == 0:
+                    ext = str_conversion('.cip')
+                fn = fn + ext
+                ext = ext[1:]
 
-        if filename:
-            str_absfile = abspath(filename)
-            absfile = str_conversion(str_absfile)
-            fn, ext = splitext(absfile)
-            if len(ext) == 0:
-                ext = str_conversion('.cip')
-            fn = fn + ext
-            ext = ext[1:]
+                if trans:
+                    PY_SCIP_CALL(SCIPwriteTransProblem(self._scip, fn, ext, genericnames))
+                else:
+                    PY_SCIP_CALL(SCIPwriteOrigProblem(self._scip, fn, ext, genericnames))
 
-            if trans:
-                PY_SCIP_CALL(SCIPwriteTransProblem(self._scip, fn, ext, genericnames))
+                if verbose:
+                    print('wrote problem to file ' + str_absfile)
             else:
-                PY_SCIP_CALL(SCIPwriteOrigProblem(self._scip, fn, ext, genericnames))
-
-            if verbose:
-                print('wrote problem to file ' + str_absfile)
-        else:
-            if trans:
-                PY_SCIP_CALL(SCIPwriteTransProblem(self._scip, NULL, str_conversion('.cip')[1:], genericnames))
-            else:
-                PY_SCIP_CALL(SCIPwriteOrigProblem(self._scip, NULL, str_conversion('.cip')[1:], genericnames))
-
-        locale.setlocale(locale.LC_NUMERIC,user_locale)
+                if trans:
+                    PY_SCIP_CALL(SCIPwriteTransProblem(self._scip, NULL, str_conversion('.cip')[1:], genericnames))
+                else:
+                    PY_SCIP_CALL(SCIPwriteOrigProblem(self._scip, NULL, str_conversion('.cip')[1:], genericnames))
 
     def getTransformedVar(self, Variable var):
         """
@@ -2682,16 +2693,12 @@ cdef class BaseModel:
             name of the output file (Default = "origprob.stats")
 
         """
-        user_locale = locale.getlocale(category=locale.LC_NUMERIC)
-        locale.setlocale(locale.LC_NUMERIC, "C")
-
-        # use this doubled opening pattern to ensure that IOErrors are
-        #   triggered early and in Python not in C,Cython or SCIP.
-        with open(filename, "w") as f:
-            cfile = fdopen(f.fileno(), "w")
-            PY_SCIP_CALL(SCIPprintStatistics(self._scip, cfile))
-
-        locale.setlocale(locale.LC_NUMERIC,user_locale)
+        with _c_numeric_locale():
+            # use this doubled opening pattern to ensure that IOErrors are
+            #   triggered early and in Python not in C,Cython or SCIP.
+            with open(filename, "w") as f:
+                cfile = fdopen(f.fileno(), "w")
+                PY_SCIP_CALL(SCIPprintStatistics(self._scip, cfile))
     
 
     def writeStatisticsJson(self, filename="origprob.stats.json"):
@@ -3092,17 +3099,13 @@ cdef class BaseModel:
             specify file extension/type (Default value = None)
 
         """
-        user_locale = locale.getlocale(category=locale.LC_NUMERIC)
-        locale.setlocale(locale.LC_NUMERIC, "C")
-
-        absfile = str_conversion(abspath(filename))
-        if extension is None:
-            PY_SCIP_CALL(SCIPreadProb(self._scip, absfile, NULL))
-        else:
-            extension = str_conversion(extension)
-            PY_SCIP_CALL(SCIPreadProb(self._scip, absfile, extension))
-
-        locale.setlocale(locale.LC_NUMERIC, user_locale)
+        with _c_numeric_locale():
+            absfile = str_conversion(abspath(filename))
+            if extension is None:
+                PY_SCIP_CALL(SCIPreadProb(self._scip, absfile, NULL))
+            else:
+                extension = str_conversion(extension)
+                PY_SCIP_CALL(SCIPreadProb(self._scip, absfile, extension))
 
     # Counting functions
 

@@ -1,6 +1,6 @@
-import pytest
 import os
 from json import load
+from pathlib import Path
 
 from pyscipopt import Model, quicksum, Reader, SCIP_RESULT, readStatistics
 from helpers.utils import random_lp_1
@@ -82,8 +82,9 @@ def test_sudoku_reader():
 
     deleteFile("model.sod")
 
-@pytest.mark.skip(reason="Test fails on Windows when using cibuildwheel. Cannot find tests/data")
-def test_readStatistics():
+
+def test_readStatistics(tmp_path):
+    stats_file = tmp_path / "readStatistics.stats"
     m = Model(problemName="readStats")
     x = m.addVar(vtype="I")
     y = m.addVar()
@@ -91,17 +92,18 @@ def test_readStatistics():
     m.addCons(x+y <= 3)
     m.hideOutput()
     m.optimize()
-    m.writeStatistics(os.path.join("tests", "data", "readStatistics.stats"))
-    result = readStatistics(os.path.join("tests", "data", "readStatistics.stats"))
+    m.writeStatistics(stats_file)
+    result = readStatistics(stats_file)
 
     assert result.status == "optimal"
-    assert len([k for k, val in result.__dict__.items() if not str(hex(id(val))) in str(val)]) == 20 # number of attributes. See https://stackoverflow.com/a/57431390/9700522
+    assert len(vars(result)) == 20
     assert type(result.total_time) == float
     assert result.problem_name == "readStats"
     assert result.presolved_problem_name == "t_readStats"
     assert type(result.primal_dual_integral) == float
     assert result.n_solutions_found == 1
     assert type(result.gap) == float
+    assert result.n_conss == 1
     assert result._presolved_constraints == {"initial": 1, "maximal": 1}
     assert result._variables == {"total": 2, "binary": 0, "integer": 1, "implicit": 0, "continuous": 1}
     assert result._presolved_variables == {"total": 0, "binary": 0, "integer": 0, "implicit": 0, "continuous": 0}
@@ -109,14 +111,15 @@ def test_readStatistics():
     assert result.n_presolved_vars == 0
     assert result.n_binary_vars == 0
     assert result.n_integer_vars == 1
+    assert result.n_implicit_integer_vars == 0
 
     m = Model()
     x = m.addVar()
     m.setObjective(-x)
     m.hideOutput()
     m.optimize()
-    m.writeStatistics(os.path.join("tests", "data", "readStatistics.stats"))
-    result = readStatistics(os.path.join("tests", "data", "readStatistics.stats"))
+    m.writeStatistics(stats_file)
+    result = readStatistics(stats_file)
     assert result.status == "unbounded"
 
     m = Model()
@@ -124,10 +127,10 @@ def test_readStatistics():
     m.addCons(x <= -1)
     m.hideOutput()
     m.optimize()
-    m.writeStatistics(os.path.join("tests", "data", "readStatistics.stats"))
-    result = readStatistics(os.path.join("tests", "data", "readStatistics.stats"))
+    m.writeStatistics(stats_file)
+    result = readStatistics(stats_file)
     assert result.status == "infeasible"
-    assert result.gap == None
+    assert result.gap is None
     assert result.n_solutions_found == 0
 
     m = Model()
@@ -135,10 +138,35 @@ def test_readStatistics():
     m.hideOutput()
     m.setParam("limits/solutions", 0)
     m.optimize()
-    m.writeStatistics(os.path.join("tests", "data", "readStatistics.stats"))
-    result = readStatistics(os.path.join("tests", "data", "readStatistics.stats"))
+    m.writeStatistics(stats_file)
+    result = readStatistics(stats_file)
     assert result.status == "user_interrupt"
-    assert result.gap == None
+    assert result.gap is None
+
+
+def test_read_statistics_implied_integers(tmp_path):
+    m = Model()
+    x = m.addVar(vtype="M")
+    y = m.addVar(vtype="B")
+    m.addCons(x == y)
+    m.optimize()
+
+    stats_file = tmp_path / "implied.stats"
+    m.writeStatistics(stats_file)
+    result = readStatistics(stats_file)
+    assert result.n_vars == 2
+    assert result.n_implicit_integer_vars == 1
+    assert result.n_conss == 1
+
+
+def test_read_statistics_legacy_format():
+    # Older versions include the implicit integer count in the Variables row.
+    result = readStatistics(Path(__file__).parent / "data" / "readStatistics.stats")
+    assert result.n_implicit_integer_vars == 0
+    assert result.n_presolved_implicit_integer_vars == 0
+    assert result.n_conss == 0
+    assert result.n_presolved_conss == 0
+
 
 def test_writeStatisticsJson():
 
