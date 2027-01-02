@@ -2762,6 +2762,103 @@ cdef class Model(BaseModel):
 
         PY_SCIP_CALL(SCIPsortAndCons(self._scip, and_cons.scip_cons))
 
+    def getNVarsXor(self, Constraint xor_cons not None):
+        """
+        Return the number of XOR operands, excluding auxiliary variables.
+
+        Parameters
+        ----------
+        xor_cons : Constraint
+            XOR constraint to query.
+
+        Returns
+        -------
+        int
+
+        Raises
+        ------
+        ValueError
+            If the constraint is not an XOR constraint.
+        """
+        if xor_cons.getConshdlrName() != "xor":
+            raise ValueError("Expected an XOR constraint")
+        return SCIPgetNVarsXor(self._scip, xor_cons.scip_cons)
+
+    def getVarsXor(self, Constraint xor_cons not None):
+        """
+        Return the XOR operands, excluding auxiliary variables.
+
+        Parameters
+        ----------
+        xor_cons : Constraint
+            XOR constraint to query.
+
+        Returns
+        -------
+        list of Variable
+
+        Raises
+        ------
+        ValueError
+            If the constraint is not an XOR constraint.
+        """
+        if xor_cons.getConshdlrName() != "xor":
+            raise ValueError("Expected an XOR constraint")
+        cdef int nvars = SCIPgetNVarsXor(self._scip, xor_cons.scip_cons)
+        cdef SCIP_VAR** operands = SCIPgetVarsXor(self._scip, xor_cons.scip_cons)
+        cdef int i
+        return [self._getOrCreateVar(operands[i]) for i in range(nvars)]
+
+    def getIntVarXor(self, Constraint xor_cons not None):
+        """
+        Return the auxiliary integer variable of an XOR constraint, if present.
+
+        Parameters
+        ----------
+        xor_cons : Constraint
+            XOR constraint to query.
+
+        Returns
+        -------
+        Variable or None
+            The integer variable q in sum(operands) - 2q = rhs, or None
+            if the constraint has no such variable.
+
+        Raises
+        ------
+        ValueError
+            If the constraint is not an XOR constraint.
+        """
+        if xor_cons.getConshdlrName() != "xor":
+            raise ValueError("Expected an XOR constraint")
+        cdef SCIP_VAR* intvar = SCIPgetIntVarXor(self._scip, xor_cons.scip_cons)
+        if intvar == NULL:
+            return None
+        return self._getOrCreateVar(intvar)
+
+    def getRhsXor(self, Constraint xor_cons not None):
+        """
+        Return the required parity of an XOR constraint.
+
+        Parameters
+        ----------
+        xor_cons : Constraint
+            XOR constraint to query.
+
+        Returns
+        -------
+        bool
+            True if an odd number of operands must be one, False if even.
+
+        Raises
+        ------
+        ValueError
+            If the constraint is not an XOR constraint.
+        """
+        if xor_cons.getConshdlrName() != "xor":
+            raise ValueError("Expected an XOR constraint")
+        return bool(SCIPgetRhsXor(self._scip, xor_cons.scip_cons))
+
     def getNVarsLogicor(self, Constraint logicor_cons):
         """
         Gets number of variables in logicor constraint.

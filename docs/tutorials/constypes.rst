@@ -132,6 +132,23 @@ constraint, you'd use the code:
   sos_cons = scip.addConsSOS1([x, y, z], name="example_sos")
   indicator_cons = scip.addConsIndicator(x + y <= 1, binvar=z, name="example_indicator")
 
+For an XOR constraint, the right-hand side specifies whether an odd (``True``)
+or even (``False``) number of binary variables must be one. You can query this
+parity before solving the model.
+
+.. code-block:: python
+
+  bits = [scip.addVar(vtype="B") for _ in range(3)]
+  xor_cons = scip.addConsXor(bits, rhsvar=True)
+  assert scip.getRhsXor(xor_cons) is True
+  assert scip.getNVarsXor(xor_cons) == 3
+  operands = scip.getVarsXor(xor_cons)
+
+On a transformed constraint, ``getConsVars()`` can also include auxiliary
+variables. Use ``getVarsXor()`` to retrieve just the XOR operands and
+``getIntVarXor()`` to retrieve the auxiliary integer variable if present.
+The latter returns ``None`` when the constraint has no such variable.
+
 SCIP also allows the creation of custom constraint handlers. These could be empty and just
 there to record data, there to provide custom handling of some user defined function, or they could be there to
 enforce a constraint that is incredibly inefficient to enforce via linear constraints.

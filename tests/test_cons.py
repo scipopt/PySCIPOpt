@@ -107,6 +107,56 @@ def test_cons_and():
     m.sortAndCons(and_cons)
     assert m.isAndConsSorted(and_cons)
     
+@pytest.mark.parametrize("rhs", [False, True])
+def test_get_rhs_xor(rhs):
+    m = Model()
+    variables = [m.addVar(vtype="B") for _ in range(3)]
+    cons = m.addConsXor(variables, rhs)
+    assert m.getRhsXor(cons) is rhs
+
+    # Keep the XOR constraint intact when creating the transformed problem.
+    m.setPresolve(SCIP_PARAMSETTING.OFF)
+    m.presolve()
+    assert m.getRhsXor(m.getTransformedCons(cons)) is rhs
+
+
+def test_xor_operands_and_auxiliary_variable():
+    m = Model()
+    m.setPresolve(SCIP_PARAMSETTING.OFF)
+    m.setHeuristics(SCIP_PARAMSETTING.OFF)
+    bits = [m.addVar(vtype="B") for _ in range(4)]
+    cons = m.addConsXor(bits, True)
+    assert m.getIntVarXor(cons) is None
+    assert m.getNVarsXor(cons) == 4
+    assert {id(v) for v in m.getVarsXor(cons)} == {id(v) for v in bits}
+
+    # For four operands SCIP builds the LP row sum(bits) - 2q = 1.
+    m.setObjective(quicksum(bits), "maximize")
+    m.optimize()
+    assert m.getStatus() == "optimal"
+    transformed = m.getTransformedCons(cons)
+    operands = m.getVarsXor(transformed)
+    assert m.getNVarsXor(transformed) == len(operands) == 4
+    assert {id(v) for v in operands} == {id(m.getTransformedVar(v)) for v in bits}
+    q = m.getIntVarXor(transformed)
+    assert q is not None
+    assert any(v is q for v in m.getConsVars(transformed))
+    assert m.isEQ(m.getVal(q), 1.0)
+    assert m.getIntVarXor(cons) is None
+
+
+@pytest.mark.parametrize("method", ["getRhsXor", "getNVarsXor", "getVarsXor", "getIntVarXor"])
+def test_xor_invalid_constraint(method):
+    m = Model()
+    x = m.addVar(vtype="B")
+    linear = m.addCons(x <= 1)
+    getter = getattr(m, method)
+    with pytest.raises(ValueError, match="XOR"):
+        getter(linear)
+    with pytest.raises(TypeError):
+        getter(None)
+
+
 def test_cons_logicor():
     m = Model()
     x1 = m.addVar(vtype="B")
