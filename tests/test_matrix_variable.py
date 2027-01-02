@@ -421,6 +421,28 @@ def test_matrix_dot_value():
     assert (model.getVal(np.ones((2, 2, 3)) @ y) == np.full((2, 2, 2), 3)).all()
 
 
+@pytest.mark.parametrize(
+    "shape, const_shape",
+    [
+        ((2, 2, 2), (2, 2, 2)),
+        ((2, 3, 4), (4, 5)),
+        ((2, 3, 4), (4,)),
+        ((4,), (2, 4, 5)),
+        ((2, 1, 3, 4), (5, 4, 6)),
+    ],
+)
+def test_matrix_dot_const_stack(shape, const_shape):
+    model = Model()
+    val = np.arange(np.prod(shape)).reshape(shape)
+    const = np.arange(np.prod(const_shape)).reshape(const_shape)
+    x = model.addMatrixVar(shape, lb=val, ub=val)
+    model.optimize()
+
+    res = model.getVal(x @ const)
+    assert res.shape == (val @ const).shape
+    assert np.allclose(res, val @ const)
+
+
 def test_add_cons_matrixVar():
     m = Model()
     matrix_variable = m.addMatrixVar(shape=(3, 3), vtype="B", name="A", obj=1)

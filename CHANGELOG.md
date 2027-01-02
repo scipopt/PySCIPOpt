@@ -13,6 +13,7 @@
 - Fixed `addMatrixCons()` ignoring the argument `enforce`
 - Fixed `structured_optimization_trace()` truncating the output file and leaking its handle when the context is rejected because a trace is already active
 - Fixed `addMatrixVar()` rejecting arrays when `shape` is an integer, and truncating `vtype` to its first letter
+- Fixed `MatrixExpr @ Constant` with more than two dimensions returning wrong values or raising an error
 ### Changed
 - `consdelete` is now also called for the original constraint, when the problem is freed
 ### Removed
