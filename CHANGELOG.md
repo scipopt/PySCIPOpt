@@ -15,6 +15,7 @@
 - Fixed `addMatrixVar()` rejecting arrays when `shape` is an integer, and truncating `vtype` to its first letter
 ### Changed
 - `consdelete` is now also called for the original constraint, when the problem is freed
+- Convert `(ExprLike|MatrixExpr)._evaluate` from a public method to an inner Cython function
 ### Removed
 
 ## 6.4.0 - 2026.12.24
