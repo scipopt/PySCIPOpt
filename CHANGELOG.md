@@ -2,6 +2,7 @@
 
 ## Unreleased
 ### Added
+- Added `getRhsXor()`, `getNVarsXor()`, `getVarsXor()` and `getIntVarXor()` to query XOR constraints
 ### Fixed
 - Fixed `+=` on a `Variable` modifying the variable itself, so later constraints and objectives used the wrong expression
 - Fixed `addExprNonlinear()` ignoring constants in the expression and segfaulting for linear expressions

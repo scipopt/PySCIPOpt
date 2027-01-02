@@ -1869,6 +1869,11 @@ cdef extern from "scip/cons_xor.h":
                                          SCIP_Bool removable,
                                          SCIP_Bool stickingatnode)
 
+    int        SCIPgetNVarsXor(SCIP* scip, SCIP_CONS* cons)
+    SCIP_VAR** SCIPgetVarsXor(SCIP* scip, SCIP_CONS* cons)
+    SCIP_VAR*  SCIPgetIntVarXor(SCIP* scip, SCIP_CONS* cons)
+    SCIP_Bool  SCIPgetRhsXor(SCIP* scip, SCIP_CONS* cons)
+
 cdef extern from "scip/cons_logicor.h":
     SCIP_RETCODE SCIPcreateConsLogicor(SCIP* scip,
                                          SCIP_CONS** cons,
