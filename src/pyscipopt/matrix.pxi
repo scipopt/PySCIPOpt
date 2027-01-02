@@ -141,7 +141,11 @@ def _core_dot(cnp.ndarray a, cnp.ndarray b) -> Union[Expr, np.ndarray]:
     cdef bint a_is_num = a_nd.dtype.kind in "fiub"
 
     if a_is_num ^ (b_nd.dtype.kind in "fiub"):
-        res = _core_dot_nd(a_nd, b_nd) if a_is_num else _core_dot_nd(b_nd.T, a_nd.T).T
+        if a_is_num:
+            res = _core_dot_nd(a_nd, b_nd)
+        else:
+            # transpose only the matrices, the other axes are batch dimensions
+            res = _core_dot_nd(b_nd.swapaxes(-1, -2), a_nd.swapaxes(-1, -2)).swapaxes(-1, -2)
         if a_is_1d and b_is_1d:
             return res.item()
         if a_is_1d:
